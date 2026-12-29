@@ -13,7 +13,7 @@ public struct FakeContract {
     string submenu;
 }
 
-[DBus (name = "io.elementary.Contractor")]
+[DBus (name = "org.orbylis.Contractor")]
 public class FakeContractor : Object {
     public string[] asked_uris = {};
     public string[] asked_types = {};
@@ -51,7 +51,7 @@ public class FakeContractor : Object {
 }
 
 // A Contractor from before it could be told where the items are
-[DBus (name = "io.elementary.Contractor")]
+[DBus (name = "org.orbylis.Contractor")]
 public class OldContractor : Object {
     public FakeContract[] get_contract_entries_by_mimelist_and_file_size (
         string[] mime_types, int64 file_size
@@ -78,12 +78,12 @@ private class Server {
                     address, DBusConnectionFlags.AUTHENTICATION_CLIENT | DBusConnectionFlags.MESSAGE_BUS_CONNECTION
                 );
                 if (old) {
-                    connection.register_object ("/io/elementary/contractor", new OldContractor ());
+                    connection.register_object ("/org/orbylis/contractor", new OldContractor ());
                 } else {
-                    connection.register_object ("/io/elementary/contractor", fake);
+                    connection.register_object ("/org/orbylis/contractor", fake);
                 }
 
-                Bus.own_name_on_connection (connection, "io.elementary.Contractor", BusNameOwnerFlags.NONE,
+                Bus.own_name_on_connection (connection, "org.orbylis.Contractor", BusNameOwnerFlags.NONE,
                                             () => AtomicInt.set (ref ready, 1));
                 loop.run ();
                 connection.close_sync ();

@@ -16,7 +16,7 @@ private struct ContractData {
     string submenu;
 }
 
-[DBus (name = "io.elementary.Contractor")]
+[DBus (name = "org.orbylis.Contractor")]
 private interface ContractorService : Object {
     public abstract ContractData[] get_contract_entries_by_mimelist_and_file_size (
         string[] mime_types, int64 file_size
@@ -48,14 +48,14 @@ public class ContractorEntry : Object {
 
 /**
  * Asks Contractor what can be done with some files, and does it. A sandboxed app needs
- * --talk-name=io.elementary.Contractor.
+ * --talk-name=org.orbylis.Contractor.
  */
 public class Contractor : Object {
     private ContractorService? service = null;
 
     private ContractorService connect_service () throws Error {
         if (service == null) {
-            service = Bus.get_proxy_sync (BusType.SESSION, "io.elementary.Contractor", "/io/elementary/contractor");
+            service = Bus.get_proxy_sync (BusType.SESSION, "org.orbylis.Contractor", "/org/orbylis/contractor");
         }
 
         return service;
