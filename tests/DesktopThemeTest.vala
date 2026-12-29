@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-3.0-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop Project
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop Project
  */
 
 // Marble.DesktopTheme against a stand-in settings portal on a bus of the test's own
@@ -13,7 +13,7 @@ public class FakePortal : Object {
 
     [DBus (name = "Read")]
     public Variant read_setting (string namespace_, string key) throws DBusError, IOError {
-        if (namespace_ != "io.elementary.settings-daemon.interface" || key != "theme") {
+        if (namespace_ != "org.orbylis.settings-daemon.interface" || key != "theme") {
             throw new DBusError.FAILED ("Requested setting not found");
         }
         // As the real portal does: a variant inside the reply's variant
@@ -101,26 +101,26 @@ private static void test_reads_and_follows () {
     var changes = 0;
     theme.notify["name"].connect (() => changes++);
 
-    fixture.announce ("io.elementary.settings-daemon.interface", "theme", new Variant.string ("stained-glass"));
+    fixture.announce ("org.orbylis.settings-daemon.interface", "theme", new Variant.string ("stained-glass"));
     settle ();
     assert_cmpstr (theme.name, CompareOperator.EQ, Marble.DesktopTheme.STAINED_GLASS);
     assert_cmpint (changes, CompareOperator.EQ, 1);
 
     // The same again, another key and another namespace change nothing
-    fixture.announce ("io.elementary.settings-daemon.interface", "theme", new Variant.string ("stained-glass"));
-    fixture.announce ("io.elementary.settings-daemon.interface", "accent", new Variant.string ("tokyo"));
+    fixture.announce ("org.orbylis.settings-daemon.interface", "theme", new Variant.string ("stained-glass"));
+    fixture.announce ("org.orbylis.settings-daemon.interface", "accent", new Variant.string ("tokyo"));
     fixture.announce ("org.example", "theme", new Variant.string ("tokyo"));
     settle ();
     assert_cmpstr (theme.name, CompareOperator.EQ, Marble.DesktopTheme.STAINED_GLASS);
     assert_cmpint (changes, CompareOperator.EQ, 1);
 
     // A theme from a newer desktop, or a value of the wrong type, looks like Watson
-    fixture.announce ("io.elementary.settings-daemon.interface", "theme", new Variant.string ("holmes"));
+    fixture.announce ("org.orbylis.settings-daemon.interface", "theme", new Variant.string ("holmes"));
     settle ();
     assert_cmpstr (theme.name, CompareOperator.EQ, Marble.DesktopTheme.WATSON);
-    fixture.announce ("io.elementary.settings-daemon.interface", "theme", new Variant.string ("tokyo"));
+    fixture.announce ("org.orbylis.settings-daemon.interface", "theme", new Variant.string ("tokyo"));
     settle ();
-    fixture.announce ("io.elementary.settings-daemon.interface", "theme", new Variant.boolean (true));
+    fixture.announce ("org.orbylis.settings-daemon.interface", "theme", new Variant.boolean (true));
     settle ();
     assert_cmpstr (theme.name, CompareOperator.EQ, Marble.DesktopTheme.WATSON);
 

@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop
  */
 
 namespace Marble {
@@ -22,9 +22,9 @@ public enum CloudPolicy {
 
 // The person's choices about models, kept per app: which model an app asks, how it treats models that leave the computer,
 // and which of those the person has agreed to for good ("Don't ask again for this app"). Where they live, in this order:
-//  1. The model service (/oculus/v1/prefs), which keeps them in com.oculusdesktop.ai. A sandboxed app sees the same choices
+//  1. The model service (/orbylis/v1/prefs), which keeps them in org.orbylis.ai. A sandboxed app sees the same choices
 //     AI Settings shows; the service lets it change only its own model and agreed origins, not the policy.
-//  2. com.oculusdesktop.ai itself (`app-models`, `cloud-policy`, `cloud-consent`), when the service is older or not running.
+//  2. org.orbylis.ai itself (`app-models`, `cloud-policy`, `cloud-consent`), when the service is older or not running.
 //  3. A file in the app's own settings folder, when there is no such schema. It always starts from the defaults (Ask each
 //     time, nothing agreed to).
 public class ModelPrefs : Object {
@@ -43,18 +43,18 @@ public class ModelPrefs : Object {
     private string svc_consent = "";
 
     // `path` names the keyfile to use instead of anything else, for tests. `socket` names the service's socket instead of the
-    // default one (OCULUS_MODELS_SOCKET).
+    // default one (ORBYLIS_MODELS_SOCKET).
     public ModelPrefs (string app_id, string? path = null, string? socket = null) {
         Object (app_id: app_id);
         if (path == null) {
-            var sock = socket ?? Environment.get_variable ("OCULUS_MODELS_SOCKET")
-                ?? Path.build_filename (Environment.get_user_runtime_dir (), "oculus-models", "api.sock");
+            var sock = socket ?? Environment.get_variable ("ORBYLIS_MODELS_SOCKET")
+                ?? Path.build_filename (Environment.get_user_runtime_dir (), "orbylis-models", "api.sock");
             this.socket = sock;
             if (reload_from_service ()) return;
             this.socket = null;
             var source = SettingsSchemaSource.get_default ();
-            if (source != null && source.lookup ("com.oculusdesktop.ai", true) != null) {
-                settings = new GLib.Settings ("com.oculusdesktop.ai");
+            if (source != null && source.lookup ("org.orbylis.ai", true) != null) {
+                settings = new GLib.Settings ("org.orbylis.ai");
                 foreach (var key in new string[] { "app-models", "cloud-policy", "cloud-consent" }) {
                     settings.changed[key].connect (() => changed ());
                 }
@@ -82,7 +82,7 @@ public class ModelPrefs : Object {
             var client = new SocketClient ();
             var conn = client.connect (new UnixSocketAddress (socket));
             var data = body ?? "";
-            var head = "%s /oculus/v1/prefs?app=%s HTTP/1.0\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n"
+            var head = "%s /orbylis/v1/prefs?app=%s HTTP/1.0\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n"
                 .printf (method, Uri.escape_string (app_id, null, false), data.length);
             conn.output_stream.write_all ((head + data).data, null);
             var input = new DataInputStream (conn.input_stream);

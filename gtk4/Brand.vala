@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Oculus Desktop Project
+ * Copyright 2026 Orbylis Desktop Project
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
@@ -35,7 +35,7 @@ namespace Marble {
                 );
             }
 
-            window.add_css_class ("oculus-brand");
+            window.add_css_class ("orbylis-brand");
             window.set_data<HeaderContrast> ("marble-header-contrast", new HeaderContrast (window, this));
         }
 
@@ -103,23 +103,23 @@ namespace Marble {
             // The bar gets its background outright as well, so a theme that ignores @color_primary still shows the brand
             // colour. Window controls are plain icons on it (no circles), spaced so they never overlap.
             return ("@define-color color_primary %s;\n" +
-                    "window.oculus-brand headerbar { background: %s; color: %s; }\n" +
+                    "window.orbylis-brand headerbar { background: %s; color: %s; }\n" +
                     /* Under Stained Glass, which sets these variables, the bar is glass of the brand's own colour: no accent
                        in it, and much less to see through than on a neutral bar. Watson sets none of them. */
-                    "window.oculus-brand.glass headerbar { background: color-mix(in srgb, color-mix(in srgb, %s, black var(--brand-glass-shade, 0%%)) var(--brand-glass-opacity, 100%%), transparent); backdrop-filter: var(--brand-glass-filter, none); }\n" +
-                    "window.oculus-brand headerbar .title, window.oculus-brand headerbar windowcontrols button { color: %s; text-shadow: none; -gtk-icon-shadow: none; }\n" +
-                    "window.oculus-brand headerbar windowcontrols button { background: none; border-color: transparent; box-shadow: none; min-width: 24px; min-height: 24px; margin: 0 2px; padding: 0 4px; }\n" +
-                    "window.oculus-brand headerbar windowcontrols button:hover { background: alpha(%s, 0.18); }\n" +
+                    "window.orbylis-brand.glass headerbar { background: color-mix(in srgb, color-mix(in srgb, %s, black var(--brand-glass-shade, 0%%)) var(--brand-glass-opacity, 100%%), transparent); backdrop-filter: var(--brand-glass-filter, none); }\n" +
+                    "window.orbylis-brand headerbar .title, window.orbylis-brand headerbar windowcontrols button { color: %s; text-shadow: none; -gtk-icon-shadow: none; }\n" +
+                    "window.orbylis-brand headerbar windowcontrols button { background: none; border-color: transparent; box-shadow: none; min-width: 24px; min-height: 24px; margin: 0 2px; padding: 0 4px; }\n" +
+                    "window.orbylis-brand headerbar windowcontrols button:hover { background: alpha(%s, 0.18); }\n" +
                     /* What the shell says reads better on the glass over what is behind it (see `HeaderContrast`). */
-                    "window.oculus-brand.glass.glass-light-text headerbar { color: #ffffff; }\n" +
-                    "window.oculus-brand.glass.glass-light-text headerbar .title, window.oculus-brand.glass.glass-light-text headerbar windowcontrols button { color: #ffffff; }\n" +
-                    "window.oculus-brand.glass.glass-dark-text headerbar { color: #1a1a1a; }\n" +
-                    "window.oculus-brand.glass.glass-dark-text headerbar .title, window.oculus-brand.glass.glass-dark-text headerbar windowcontrols button { color: #1a1a1a; }\n" +
+                    "window.orbylis-brand.glass.glass-light-text headerbar { color: #ffffff; }\n" +
+                    "window.orbylis-brand.glass.glass-light-text headerbar .title, window.orbylis-brand.glass.glass-light-text headerbar windowcontrols button { color: #ffffff; }\n" +
+                    "window.orbylis-brand.glass.glass-dark-text headerbar { color: #1a1a1a; }\n" +
+                    "window.orbylis-brand.glass.glass-dark-text headerbar .title, window.orbylis-brand.glass.glass-dark-text headerbar windowcontrols button { color: #1a1a1a; }\n" +
                     /* A menu's headings are titles under a header bar too, but stay the menu's colour, not the bar's. */
-                    "window.oculus-brand.glass.glass-light-text headerbar popover .title, window.oculus-brand.glass.glass-dark-text headerbar popover .title { color: %s; }\n" +
+                    "window.orbylis-brand.glass.glass-light-text headerbar popover .title, window.orbylis-brand.glass.glass-dark-text headerbar popover .title { color: %s; }\n" +
                     "/* Popovers hang off header buttons but are not on the brand colour. The colour is literal: a theme\n" +
                     "   colour name that does not resolve would leave the header's own colour, white on white. */\n" +
-                    "window.oculus-brand headerbar popover, window.oculus-brand headerbar popover .title, window.oculus-brand.glass headerbar popover, window.oculus-brand.glass headerbar popover .title { color: %s; text-shadow: none; -gtk-icon-shadow: none; }\n").printf (bg, bg, fg, bg, fg, fg, menu, menu);
+                    "window.orbylis-brand headerbar popover, window.orbylis-brand headerbar popover .title, window.orbylis-brand.glass headerbar popover, window.orbylis-brand.glass headerbar popover .title { color: %s; text-shadow: none; -gtk-icon-shadow: none; }\n").printf (bg, bg, fg, bg, fg, fg, menu, menu);
         }
     }
 }

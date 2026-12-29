@@ -24,28 +24,28 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_response(200); self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(d))); self.end_headers(); self.wfile.write(d)
     def do_GET(self):
-        if self.path == "/oculus/v1/status":
+        if self.path == "/orbylis/v1/status":
             self.send_json({"enabled": os.environ.get("FAKE_AI_OFF") is None})
         elif os.environ.get("FAKE_AI_OFF") is not None:
             self.send_response(403); self.send_header("Content-Length", "0"); self.end_headers()
         elif self.path == "/v1/models":
             self.send_json({"data": [{"id": "ace"}, {"id": "coder"}, {"id": "tiny"}] + [{"id": i} for i in RANKED]})
-        elif self.path == "/oculus/v1/models":
+        elif self.path == "/orbylis/v1/models":
             small = os.environ.get("FAKE_SMALL") is not None
             models = [
-                {"id": "tiny", "name": "Qwen3 4B", "kind": "chat", "provider": "oculus", "where": "local", "device": "npu", "small": small, "tools": False},
-                {"id": "mid", "name": "Qwen3 8B", "kind": "chat", "provider": "oculus", "where": "local", "device": "gpu", "small": False, "tools": True},
-                {"id": "coder", "name": "Coder", "kind": "completion", "provider": "oculus", "where": "local", "device": "gpu", "small": False, "tools": False},
+                {"id": "tiny", "name": "Qwen3 4B", "kind": "chat", "provider": "orbylis", "where": "local", "device": "npu", "small": small, "tools": False},
+                {"id": "mid", "name": "Qwen3 8B", "kind": "chat", "provider": "orbylis", "where": "local", "device": "gpu", "small": False, "tools": True},
+                {"id": "coder", "name": "Coder", "kind": "completion", "provider": "orbylis", "where": "local", "device": "gpu", "small": False, "tools": False},
             ]
             if os.environ.get("FAKE_REMOTE") is not None:  # a paired computer and a cloud provider, as they will be listed
                 models += [
-                    {"id": "shed:devstral", "name": "Devstral Small 2", "kind": "coding", "provider": "oculus", "where": "paired:Workshop PC", "device": "gpu", "small": False, "tools": True},
+                    {"id": "shed:devstral", "name": "Devstral Small 2", "kind": "coding", "provider": "orbylis", "where": "paired:Workshop PC", "device": "gpu", "small": False, "tools": True},
                     {"id": "claude:model", "name": "Claude", "kind": "chat", "provider": "anthropic", "where": "cloud:anthropic", "device": "", "small": False, "tools": True},
                 ]
             if os.environ.get("FAKE_ONLY_TOOLS") is not None:  # only models that can call tools, so a panel picks one
                 models = [m for m in models if m["kind"] != "chat" or m["tools"]]
             self.send_json({"models": models})
-        elif self.path == "/oculus/v1/installs":
+        elif self.path == "/orbylis/v1/installs":
             # FAKE_INSTALL: a download of "ace" that moves on one step at each look: 25%, 50%, 75%, checking, done
             steps = ["downloading", "downloading", "downloading", "verifying", "done"]
             S.looks += 1
@@ -53,7 +53,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 return self.send_json({"installs": []})
             i = min(S.looks, len(steps)) - 1
             self.send_json({"installs": [{"id": "ace", "name": "Music model", "state": steps[i], "done": 1000000 * (i + 1) // 4 if i < 3 else 4000000, "total": 4000000, "speed": 500000, "message": ""}]})
-        elif self.path == "/oculus/v1/catalog":
+        elif self.path == "/orbylis/v1/catalog":
             self.send_json({"models": [{"id": "ace", "name": "Music", "kind": "music"}, {"id": "coder", "name": "Coder", "kind": "completion", "fim": {"prefix": "<P>", "suffix": "<S>", "middle": "<M>"}}, {"id": "tiny", "name": "Tiny", "kind": "chat", "small": os.environ.get("FAKE_SMALL") is not None, "tools": os.environ.get("FAKE_TOOLS_OFF") is None, "fit": {"placement": "npu"}}] + list(RANKED.values())})
         else:
             self.send_response(404); self.send_header("Content-Length", "0"); self.end_headers()
@@ -61,7 +61,7 @@ class H(http.server.BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path == "/v1/completions":  # echoes the prompt and the stop list, so a test can see what was sent
             return self.send_json({"choices": [{"text": body["prompt"] + "|" + ",".join(body["stop"]) + "|%d" % body["max_tokens"], "finish_reason": "length" if body["max_tokens"] == 16 else "stop"}]})
-        if self.path.startswith("/oculus/v1/") and self.path.endswith("/generate"):  # a picture, a song or a video: the request itself, so a test can see it
+        if self.path.startswith("/orbylis/v1/") and self.path.endswith("/generate"):  # a picture, a song or a video: the request itself, so a test can see it
             kind = self.path.split("/")[3]
             if os.environ.get("FAKE_INSTALLING"):
                 d = json.dumps({"error": {"message": "The model is still being installed.", "type": "model_installing", "installing": "ace"}}).encode()
@@ -81,11 +81,11 @@ class H(http.server.BaseHTTPRequestHandler):
                 d = json.dumps({"error": {"message": message, "type": kind}}).encode()
                 self.send_response(403); self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(d))); self.end_headers(); self.wfile.write(d)
-            if self.headers.get("X-Oculus-Private"):
+            if self.headers.get("X-Orbylis-Private"):
                 return refuse("private_content", "This is private, so it is not sent to Anthropic.")
-            if self.headers.get("X-Oculus-App") != "org.example.App":
+            if self.headers.get("X-Orbylis-App") != "org.example.App":
                 return refuse("cloud_never", "Who is asking is unknown.")
-            if self.headers.get("X-Oculus-Consent") != "yes":
+            if self.headers.get("X-Orbylis-Consent") != "yes":
                 return refuse("consent_required", "The person has not agreed to send this to Anthropic yet.")
         text = body["messages"][-1]["content"]
         if body.get("response_format"):  # a JSON answer in one piece, saying what was asked for

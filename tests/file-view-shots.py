@@ -4,7 +4,7 @@
 
   file-view-shots.py HARNESS REFERENCE_PREFIX OURS_PREFIX OUT [--only NAME ...]
 
-HARNESS holds shoot.py and seed.py. OURS_PREFIX has bin/com.oculusdesktop.files running tests/file-view-example.
+HARNESS holds shoot.py and seed.py. OURS_PREFIX has bin/org.orbylis.files running tests/file-view-example.
 Writes OUT/<scheme>/{reference,ours}/<state>.png (the 808×600 view), OUT/<scheme>-<state>.png (reference, ours,
 difference) for states that differ, and OUT/report.md.
 """

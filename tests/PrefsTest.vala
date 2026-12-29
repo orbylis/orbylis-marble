@@ -1,5 +1,5 @@
 // The per-app choices against one backend. usage: prefs-test gsettings | service <socket> first|second
-// gsettings: no service is there, so the choices go through com.oculusdesktop.ai (run with GSETTINGS_BACKEND=memory).
+// gsettings: no service is there, so the choices go through org.orbylis.ai (run with GSETTINGS_BACKEND=memory).
 // service: the real model service on <socket>; "first" picks and agrees, "second" (after a restart) finds them still there.
 void check (bool ok, string what) {
     if (!ok) {

@@ -1,17 +1,17 @@
-# oculus-contrast-v1, served by Gala: light or dark text over a translucent header bar
+# orbylis-contrast-v1, served by Gala: light or dark text over a translucent header bar
 scanner = find_program(dependency('wayland-scanner', native: true).get_variable(pkgconfig: 'wayland_scanner'))
 contrast_protocol = [
     custom_target(
-        'oculus-contrast-v1-client-protocol.h',
+        'orbylis-contrast-v1-client-protocol.h',
         command: [scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
-        input: '../protocol/oculus-contrast-v1.xml',
-        output: 'oculus-contrast-v1-client-protocol.h',
+        input: '../protocol/orbylis-contrast-v1.xml',
+        output: 'orbylis-contrast-v1-client-protocol.h',
     ),
     custom_target(
-        'oculus-contrast-v1-protocol.c',
+        'orbylis-contrast-v1-protocol.c',
         command: [scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
-        input: '../protocol/oculus-contrast-v1.xml',
-        output: 'oculus-contrast-v1-protocol.c',
+        input: '../protocol/orbylis-contrast-v1.xml',
+        output: 'orbylis-contrast-v1-protocol.c',
     ),
 ]
 
@@ -74,7 +74,7 @@ foreach major : get_option('granite')
         pkg.generate(
             lib,
             name: 'marble-' + major,
-            description: 'Oculus Marble widgets for Granite ' + major,
+            description: 'Orbylis Marble widgets for Granite ' + major,
             requires: ['marble-core-1', 'gtk4', 'granite-' + major, 'gee-0.8', 'libadwaita-1'],
             subdirs: 'marble-' + major
         )

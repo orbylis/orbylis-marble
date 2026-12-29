@@ -1,11 +1,11 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop
  */
 
 namespace Marble {
 
-// The person's choices per app and permission (AI Settings > Tools): allow, ask or never. They live in com.oculusdesktop.ai,
+// The person's choices per app and permission (AI Settings > Tools): allow, ask or never. They live in org.orbylis.ai,
 // key "tool-permissions" (a{ss}: "<app id>|<permission>" to "allow", "ask" or "never"). A Flatpak has no such schema and then
 // only the defaults apply (Read and Draft run, Act asks), which is also the safe side.
 public class ToolSettings : Object {
@@ -17,9 +17,9 @@ public class ToolSettings : Object {
     public ToolSettings () {
         var source = SettingsSchemaSource.get_default ();
         if (source != null) {
-            var schema = source.lookup ("com.oculusdesktop.ai", true);
+            var schema = source.lookup ("org.orbylis.ai", true);
             if (schema != null && schema.has_key ("tool-permissions")) {
-                settings = new GLib.Settings ("com.oculusdesktop.ai");
+                settings = new GLib.Settings ("org.orbylis.ai");
                 settings.changed["tool-permissions"].connect (() => changed ());
             }
         }

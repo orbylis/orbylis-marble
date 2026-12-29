@@ -56,7 +56,7 @@ marble_core_dep = declare_dependency(
 pkg.generate(
     marble_core,
     name: 'marble-core-1',
-    description: 'Oculus Marble: the model service client',
+    description: 'Orbylis Marble: the model service client',
     requires: ['glib-2.0', 'gio-2.0', 'gio-unix-2.0', 'libsoup-3.0', 'json-glib-1.0'],
     subdirs: 'marble-core-1',
     variables: {'lint_test': '${prefix}/' + get_option('bindir') + '/marble-lint-test'}

@@ -492,7 +492,7 @@ void test_declaration () {
         }
         check (found_move && tools.get_length () == 5, "declaration lists the tools with tier, permissions and watched arguments");
         reg.publish_declaration ("com.example.Files");
-        check (FileUtils.test (Path.build_filename (Environment.get_user_data_dir (), "oculus-marble", "tools", "com.example.Files.json"), FileTest.EXISTS), "declaration published");
+        check (FileUtils.test (Path.build_filename (Environment.get_user_data_dir (), "orbylis-marble", "tools", "com.example.Files.json"), FileTest.EXISTS), "declaration published");
     } catch (Error e) {
         check (false, "declaration: " + e.message);
     }

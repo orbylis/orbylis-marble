@@ -6,7 +6,7 @@ mutter.
   controls-shots.py HARNESS REFERENCE_SHOTS OURS_PREFIX OUT [--only NAME ...]
 
 HARNESS holds shoot.py and seed.py. REFERENCE_SHOTS holds 1280×800 screenshots of the reference's 1000×680 window.
-OURS_PREFIX has bin/com.oculusdesktop.files running tests/controls-example. Writes OUT/ours/<state>.png,
+OURS_PREFIX has bin/org.orbylis.files running tests/controls-example. Writes OUT/ours/<state>.png,
 OUT/<state>-<part>.png (reference, ours, difference) and OUT/report.md.
 """
 import argparse

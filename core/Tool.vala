@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop
  */
 
 namespace Marble {
@@ -214,7 +214,7 @@ public class ToolRegistry : Object {
     }
 
     // What this app offers, as JSON the AI Settings > Tools page reads: each tool's tier, permissions and whether it can be undone.
-    // Written to $XDG_DATA_HOME/oculus-marble/tools/<app id>.json
+    // Written to $XDG_DATA_HOME/orbylis-marble/tools/<app id>.json
     public string declaration (string app_id, string app_name) {
         var b = new Json.Builder ();
         b.begin_object ();
@@ -245,7 +245,7 @@ public class ToolRegistry : Object {
     // Writes the declaration where AI Settings looks for it. Failing is harmless: the page just does not list this app.
     public void publish_declaration (string app_id) {
         try {
-            var dir = Path.build_filename (Environment.get_user_data_dir (), "oculus-marble", "tools");
+            var dir = Path.build_filename (Environment.get_user_data_dir (), "orbylis-marble", "tools");
             DirUtils.create_with_parents (dir, 0755);
             var name = Environment.get_application_name () ?? app_id.substring (app_id.last_index_of_char ('.') + 1);
             FileUtils.set_contents (Path.build_filename (dir, app_id + ".json"), declaration (app_id, name));

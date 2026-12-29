@@ -1,5 +1,5 @@
 project(
-    'oculus-marble',
+    'orbylis-marble',
     'vala', 'c',
     # Follows the Platform: releases are tagged 27.0-N
     version: '27.0',
@@ -7,10 +7,10 @@ project(
     meson_version: '>= 1.1'
 )
 
-# Marble carries the Oculus-specific widgets that apps share, the way Granite carries elementary's. It comes in a
+# Marble carries the Orbylis-specific widgets that apps share, the way Granite carries elementary's. It comes in a
 # toolkit-free part (talking to the model service) and one build of the widgets per Granite major from one shared source (widgets/): Granite 6 (GTK 3), and Granite 7 and 9
 # (GTK 4), chosen with -Dgranite=6,7,9.
-add_project_arguments('-DGETTEXT_PACKAGE="oculus-marble"', '-DG_LOG_DOMAIN="Marble"', language: 'c')
+add_project_arguments('-DGETTEXT_PACKAGE="orbylis-marble"', '-DG_LOG_DOMAIN="Marble"', language: 'c')
 
 pkg = import('pkgconfig')
 

@@ -1,8 +1,8 @@
 /*
- * Copyright 2026 Oculus Desktop Project
+ * Copyright 2026 Orbylis Desktop Project
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * The client half of oculus-contrast-v1: asks the shell whether light or dark text reads better on a widget of
+ * The client half of orbylis-contrast-v1: asks the shell whether light or dark text reads better on a widget of
  * translucent glass. Without Wayland, or without a shell that answers, it does nothing.
  */
 

@@ -96,7 +96,7 @@ async void run_tests (MainLoop loop) {
         var list = yield client.list_models ();
         check (list.length == 2, "the list had %u models".printf (list.length));
         check (list[0].id == "tiny" && list[0].device == "npu" && !list[0].tools && list[0].is_local, "first entry was " + list[0].id);
-        check (list[1].id == "mid" && list[1].device == "gpu" && list[1].tools && list[1].provider == "oculus", "second entry was " + list[1].id);
+        check (list[1].id == "mid" && list[1].device == "gpu" && list[1].tools && list[1].provider == "orbylis", "second entry was " + list[1].id);
 
         // What the person chose for an app: a model, how cloud models are treated, and what they agreed to for good
         var prefs_path = Path.build_filename (DirUtils.make_tmp ("marble-prefs-XXXXXX"), "prefs.ini");

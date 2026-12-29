@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LGPL-3.0-or-later
-"""Run a command as the Oculus desktop sets a theme up, on the session bus it is started on:
+"""Run a command as the Orbylis desktop sets a theme up, on the session bus it is started on:
 
   desktop.py <watson|stained-glass|tokyo> <light|dark> <command> [args...]
 
@@ -22,7 +22,7 @@ SETTINGS = {
         "color-scheme": GLib.Variant("u", 1 if dark else 2),
         "accent-color": GLib.Variant("(ddd)", (0x36 / 255, 0x89 / 255, 0xe6 / 255)),
     },
-    "io.elementary.settings-daemon.interface": {"theme": GLib.Variant("s", theme)},
+    "org.orbylis.settings-daemon.interface": {"theme": GLib.Variant("s", theme)},
     # On Wayland, GTK takes these from the portal too
     "org.gnome.desktop.interface": {
         "gtk-theme": GLib.Variant("s", stylesheet), "font-name": GLib.Variant("s", font),

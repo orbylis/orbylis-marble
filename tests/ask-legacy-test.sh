@@ -10,4 +10,4 @@ mutter --headless --wayland --no-x11 --wayland-display=$sock --virtual-monitor 8
 for i in $(seq 50); do [ -S $work/$sock ] && [ -S "$work/api.sock" ] && break; sleep 0.2; done
 libs=$(IFS=:; echo "$*")
 WAYLAND_DISPLAY=$sock GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none NO_AT_BRIDGE=1 GSETTINGS_BACKEND=memory \
-  DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent OCULUS_MODELS_SOCKET=$work/api.sock LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$bin"
+  DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent ORBYLIS_MODELS_SOCKET=$work/api.sock LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$bin"

@@ -1,11 +1,11 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop
  */
 
 namespace Marble {
 
-// One install as the model service reports it (/oculus/v1/installs)
+// One install as the model service reports it (/orbylis/v1/installs)
 public class InstallStatus : Object {
     public string id { get; set; default = ""; }
     public string name { get; set; default = ""; }

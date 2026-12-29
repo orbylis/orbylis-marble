@@ -34,7 +34,7 @@ marble6_dep = declare_dependency(
 pkg.generate(
     marble6,
     name: 'marble-6',
-    description: 'Oculus Marble widgets for Granite 6 (GTK 3)',
+    description: 'Orbylis Marble widgets for Granite 6 (GTK 3)',
     requires: ['marble-core-1', 'gtk+-3.0', 'granite'],
     subdirs: 'marble-6'
 )

@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop
  */
 
 namespace Marble {
@@ -421,7 +421,7 @@ public class ToolRunner : Object, HistoryProvider {
     }
 }
 
-// Writes what the model did to the person's Activity (com.oculusdesktop.Activity1): the tool's name and what it did
+// Writes what the model did to the person's Activity (org.orbylis.Activity1): the tool's name and what it did
 public class ActivityLog : Object {
     public static void record (string app_id, string tool_name, string title) {
         Bus.get.begin (BusType.SESSION, null, (obj, res) => {
@@ -433,7 +433,7 @@ public class ActivityLog : Object {
                 values.insert_value ("url", new Variant.string ("tool://" + tool_name));
                 values.insert_value ("title", new Variant.string (title));
                 values.insert_value ("app", new Variant.string (app_id));
-                bus.call.begin ("com.oculusdesktop.Activity1", "/com/oculusdesktop/Activity1", "com.oculusdesktop.Activity1", "Record",
+                bus.call.begin ("org.orbylis.Activity1", "/org/orbylis/Activity1", "org.orbylis.Activity1", "Record",
                                 new Variant.tuple ({ values.end () }), null, DBusCallFlags.NO_AUTO_START, 2000, null, (o, r) => {
                     try {
                         bus.call.end (r);

@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-3.0-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop Project
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop Project
  */
 
 // A window with the places sidebar, the styled tab bar and two header bars, for off-screen comparison shots and for
@@ -73,7 +73,7 @@ private class Example : Gtk.Application {
 
     private Marble.SourceList.Item place (Places parent, string name, string icon, bool folder = true) {
         var item = new Marble.SourceList.Item (name) {
-            icon = new ThemedIcon (icon), tooltip = "/home/oculus/" + name, drop_target = folder,
+            icon = new ThemedIcon (icon), tooltip = "/home/orbylis/" + name, drop_target = folder,
             insert_after = folder && name != "Home", editable = name != "Home" && name != "Trash"
         };
         item.activated.connect (on_activated);

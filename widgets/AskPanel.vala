@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop
  */
 
 namespace Marble {
@@ -47,7 +47,7 @@ internal class PanelProvider : Object, ContextProvider, AskUserProvider {
     }
 }
 
-// The "Ask" panel every Oculus app uses for AI help: a question box, the answer as it arrives, and cards for what the model
+// The "Ask" panel every Orbylis app uses for AI help: a question box, the answer as it arrives, and cards for what the model
 // wants to do. The model never changes anything itself, and neither does the app on its behalf: everything goes through the
 // tools the app registered with Marble (ToolRegistry), whose policy decides what runs; a suggestion's Accept button is the
 // button of a Draft tool's card, and runs that tool's apply step. There is no signal for "the answer was taken".

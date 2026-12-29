@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build the gallery against Granite 7 and 9, screenshot both in each desktop theme, light and dark, and count differing pixels.
 #   compare.sh <output directory>
-# Needs: valac, granite-7 and granite (9) headers, oculus-stylesheet, oculus-icons, the Inter and JetBrains Mono fonts,
+# Needs: valac, granite-7 and granite (9) headers, orbylis-stylesheet, orbylis-icons, the Inter and JetBrains Mono fonts,
 # python3-gobject, weston, dbus-daemon, ImageMagick.
 set -euo pipefail
 here="$(dirname "$(readlink -f "$0")")"

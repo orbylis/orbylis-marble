@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <schema id="com.oculusdesktop.ai" path="/com/oculusdesktop/ai/">
+  <schema id="org.orbylis.ai" path="/org/orbylis/ai/">
     <key name="enabled" type="b">
       <default>true</default>
       <summary>Whether AI features are turned on</summary>
@@ -9,7 +9,7 @@
     <key name="tool-permissions" type="a{ss}">
       <default>{}</default>
       <summary>What each app's AI tools may do</summary>
-      <description>Maps "app id|permission" (for example "com.oculusdesktop.Mail|mail.write") to "allow", "ask" or "never" (AI Settings, Tools). Anything not listed uses the default: tools that read or draft run, tools that change something ask first.</description>
+      <description>Maps "app id|permission" (for example "org.orbylis.Mail|mail.write") to "allow", "ask" or "never" (AI Settings, Tools). Anything not listed uses the default: tools that read or draft run, tools that change something ask first.</description>
     </key>
     <key name="app-models" type="a{ss}">
       <default>{}</default>

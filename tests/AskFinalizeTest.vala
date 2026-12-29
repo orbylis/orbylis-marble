@@ -1,5 +1,5 @@
 // An Ask panel the app takes off screen is freed, with and without tools, and so are the model switcher and the cards inside
-// it (Oculus Web puts in a new panel for every page). It needs a display: ask-legacy-test.sh runs this under a headless
+// it (Orbylis Web puts in a new panel for every page). It needs a display: ask-legacy-test.sh runs this under a headless
 // compositor, or skips. meson.build gives the fake service the tool script and only models that can call tools.
 void check (bool ok, string what) {
     if (!ok) {
@@ -138,7 +138,7 @@ async void test_with_tools () {
 }
 
 async void test_own_registry () {
-    // A registry for each panel, as Oculus Web does it: nothing of it is left
+    // A registry for each panel, as Orbylis Web does it: nothing of it is left
     Watch registry_watch;
     Watch runner_watch;
     Marble.AskPanel panel = show_panel ();

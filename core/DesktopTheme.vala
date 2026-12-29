@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-3.0-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop Project
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop Project
  */
 
 namespace Marble {
@@ -14,7 +14,7 @@ namespace Marble {
         public const string STAINED_GLASS = "stained-glass";
         public const string TOKYO = "tokyo";
 
-        private const string NAMESPACE = "io.elementary.settings-daemon.interface";
+        private const string NAMESPACE = "org.orbylis.settings-daemon.interface";
         private const string KEY = "theme";
 
         private static DesktopTheme? instance = null;

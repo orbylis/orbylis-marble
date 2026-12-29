@@ -1,29 +1,29 @@
 # Marble
 
-Oculus-specific widgets and helpers that apps share, the way Granite carries elementary's (ADR 0041). One repository, one
+Orbylis-specific widgets and helpers that apps share, the way Granite carries elementary's (ADR 0041). One repository, one
 package per Granite major, and a toolkit-free part under all of them.
 
 | Part | Package | Status |
 | --- | --- | --- |
-| `core/` the model service client (`Marble.ModelsClient`) | `oculus-marble-core` | built, tested |
-| `core/Contractor.vala` (`Marble.Contractor`): the system's actions on files, with their submenus (Photos) | `oculus-marble-core` | built, tested |
-| `core/DesktopTheme.vala` (`Marble.DesktopTheme`): the chosen desktop theme, for colours an app draws itself (Terminal, Code) | `oculus-marble-core` | built, tested |
+| `core/` the model service client (`Marble.ModelsClient`) | `orbylis-marble-core` | built, tested |
+| `core/Contractor.vala` (`Marble.Contractor`): the system's actions on files, with their submenus (Photos) | `orbylis-marble-core` | built, tested |
+| `core/DesktopTheme.vala` (`Marble.DesktopTheme`): the chosen desktop theme, for colours an app draws itself (Terminal, Code) | `orbylis-marble-core` | built, tested |
 | `widgets/` the Ask panel source, shared by both builds | | |
-| `gtk4/SourceList.vala` (`Marble.SourceList`): elementary's source list for app sidebars (Code, Mail) | `oculus-marble7`, `oculus-marble9` | built, tested |
-| `Marble.SourceList.places_style`, `drag_and_drop`, `add_footer_action`: a file manager's places sidebar (usage bars, eject, spinner, reorder, file drops as hooks for the app); off by default | `oculus-marble7`, `oculus-marble9` | built, tested, compared off-screen under Granite 9 and libadwaita |
-| `gtk4/HeaderSplit.vala` (`Marble.follow_window_controls`): a sidebar header and a content header each get their side of the window's buttons | `oculus-marble7`, `oculus-marble9` | built, tested |
-| `gtk4/TabBar.vala` (`Marble.style_tab_bar`): a file manager's tabs for `Adw.TabBar`, with the close button on the side of the window's own, or with `TabStyle.LINED` a browser's (lines under the header and between tabs, narrow pinned tabs); the app supplies New Tab and Closed Tabs as its start and end action widgets | `oculus-marble7`, `oculus-marble9` | built, tested, compared off-screen under Granite 9 and libadwaita |
-| `gtk4/Flat.vala` (`Marble.FlatPage`, `FlatSidebar`, `FlatLayout`, `Marble.Flat`): flat windows that themes can make glass | `oculus-marble7`, `oculus-marble9` | built, tested |
-| `gtk4/SettingsView.vala` (`Marble.SettingsView`): settings pages with tabs and search (Oculus Web) | `oculus-marble7`, `oculus-marble9` | built, tested |
-| `gtk4/FileGrid.vala`, `FileCell.vala`, `FileItem.vala`, `FileView.vala` (`Marble.FileGrid`): a file manager's icon view over an app's own model, no file-system code | `oculus-marble7`, `oculus-marble9` | built, tested, compared off-screen under Granite 9 and libadwaita |
-| `gtk4/FileList.vala`, `FileRows.vala` (`Marble.FileList`): the list view, with expandable folders and sortable columns | `oculus-marble7`, `oculus-marble9` | built, tested, compared off-screen under Granite 9 and libadwaita |
-| `gtk4/FileColumns.vala` (`Marble.FileColumns`): the column view, with a place for the app's preview of a file | `oculus-marble7`, `oculus-marble9` | built, tested, compared off-screen under Granite 9 and libadwaita |
-| `gtk4/EditableLabel.vala` (`Marble.EditableLabel`): renaming in place, one line or wrapped | `oculus-marble7`, `oculus-marble9` | built, tested |
-| `gtk4/` widgets for Granite 9 (GTK 4) | `oculus-marble9` | built, checked off-screen |
-| `gtk3/` widgets for Granite 6 (GTK 3: Files) | `oculus-marble6` | built, checked off-screen |
-| `gtk4/` widgets for Granite 7 (GTK 4: Terminal, Code) | `oculus-marble7` | built |
-| `gtk4/NavigationBar.vala` (`Marble.NavigationBar`): the address or path bar of a header bar | `oculus-marble7`, `oculus-marble9` | built, tested, compared off-screen under Granite 9 and libadwaita |
-| `gtk4/Breadcrumbs.vala` (`Marble.Breadcrumbs`): a path as chevron crumbs that shrink when too long | `oculus-marble7`, `oculus-marble9` | built, tested, compared off-screen under Granite 9 and libadwaita |
+| `gtk4/SourceList.vala` (`Marble.SourceList`): elementary's source list for app sidebars (Code, Mail) | `orbylis-marble7`, `orbylis-marble9` | built, tested |
+| `Marble.SourceList.places_style`, `drag_and_drop`, `add_footer_action`: a file manager's places sidebar (usage bars, eject, spinner, reorder, file drops as hooks for the app); off by default | `orbylis-marble7`, `orbylis-marble9` | built, tested, compared off-screen under Granite 9 and libadwaita |
+| `gtk4/HeaderSplit.vala` (`Marble.follow_window_controls`): a sidebar header and a content header each get their side of the window's buttons | `orbylis-marble7`, `orbylis-marble9` | built, tested |
+| `gtk4/TabBar.vala` (`Marble.style_tab_bar`): a file manager's tabs for `Adw.TabBar`, with the close button on the side of the window's own, or with `TabStyle.LINED` a browser's (lines under the header and between tabs, narrow pinned tabs); the app supplies New Tab and Closed Tabs as its start and end action widgets | `orbylis-marble7`, `orbylis-marble9` | built, tested, compared off-screen under Granite 9 and libadwaita |
+| `gtk4/Flat.vala` (`Marble.FlatPage`, `FlatSidebar`, `FlatLayout`, `Marble.Flat`): flat windows that themes can make glass | `orbylis-marble7`, `orbylis-marble9` | built, tested |
+| `gtk4/SettingsView.vala` (`Marble.SettingsView`): settings pages with tabs and search (Orbylis Web) | `orbylis-marble7`, `orbylis-marble9` | built, tested |
+| `gtk4/FileGrid.vala`, `FileCell.vala`, `FileItem.vala`, `FileView.vala` (`Marble.FileGrid`): a file manager's icon view over an app's own model, no file-system code | `orbylis-marble7`, `orbylis-marble9` | built, tested, compared off-screen under Granite 9 and libadwaita |
+| `gtk4/FileList.vala`, `FileRows.vala` (`Marble.FileList`): the list view, with expandable folders and sortable columns | `orbylis-marble7`, `orbylis-marble9` | built, tested, compared off-screen under Granite 9 and libadwaita |
+| `gtk4/FileColumns.vala` (`Marble.FileColumns`): the column view, with a place for the app's preview of a file | `orbylis-marble7`, `orbylis-marble9` | built, tested, compared off-screen under Granite 9 and libadwaita |
+| `gtk4/EditableLabel.vala` (`Marble.EditableLabel`): renaming in place, one line or wrapped | `orbylis-marble7`, `orbylis-marble9` | built, tested |
+| `gtk4/` widgets for Granite 9 (GTK 4) | `orbylis-marble9` | built, checked off-screen |
+| `gtk3/` widgets for Granite 6 (GTK 3: Files) | `orbylis-marble6` | built, checked off-screen |
+| `gtk4/` widgets for Granite 7 (GTK 4: Terminal, Code) | `orbylis-marble7` | built |
+| `gtk4/NavigationBar.vala` (`Marble.NavigationBar`): the address or path bar of a header bar | `orbylis-marble7`, `orbylis-marble9` | built, tested, compared off-screen under Granite 9 and libadwaita |
+| `gtk4/Breadcrumbs.vala` (`Marble.Breadcrumbs`): a path as chevron crumbs that shrink when too long | `orbylis-marble7`, `orbylis-marble9` | built, tested, compared off-screen under Granite 9 and libadwaita |
 
 ## Flat windows
 
@@ -35,7 +35,7 @@ hand. A window with a part that is none of these is left solid. New apps with a 
 
 ## The client
 
-`ModelsClient` talks to `$XDG_RUNTIME_DIR/oculus-models/api.sock`: `find_chat_model ()` picks the first installed chat or
+`ModelsClient` talks to `$XDG_RUNTIME_DIR/orbylis-models/api.sock`: `find_chat_model ()` picks the first installed chat or
 coding model, `ask ()` streams an answer to a callback and can be cancelled, and `loaded_device ()` says where the model
 runs (D-Bus `GetLoaded`). It reports a missing service (`UNAVAILABLE`) and a missing model (`NO_MODEL`) so apps can say so.
 
@@ -58,7 +58,7 @@ Every action a model can cause is a `Marble.Tool`, registered with a `ToolRegist
 a **tier** and the **permissions** it needs. `ToolPolicy` (pure code, unit tested) refuses a bad declaration (a write permission
 as Read, an Act with no undo, `network` below Act, anything that would send, forward, delete for good, unsubscribe, purchase or
 run a command) and decides each call: the person's allow/ask/never per app and permission (`ToolSettings`, key `tool-permissions`
-in `com.oculusdesktop.ai`), what the model supports (`ChatModel.tools`, `small`), taint, provenance and per-turn caps.
+in `org.orbylis.ai`), what the model supports (`ChatModel.tools`, `small`), taint, provenance and per-turn caps.
 
 - **Read** runs and is logged; **Draft** runs but is inert until Accept on its card (the tool's `apply`); **Act** asks on its card
   (undoable); the policy never lets "always allow" apply in a turn that read outside text, or for a call with a name or address
@@ -80,14 +80,14 @@ in `com.oculusdesktop.ai`), what the model supports (`ChatModel.tools`, `small`)
   so a path outside cannot be named; `GioFiles` follows links before it compares), `SettingsPack` (`settings.search`,
   `settings.read`; `settings.change` act, from a catalogue of `SettingEntry` the system supplies; a `privileged` entry asks the
   system's `Authorizer` (polkit through Contractor) and its card says so first), `CreatePack` (`create.picture`, `create.music`,
-  `create.video`, act: `ModelsCreate` asks oculus-models and saves into a folder; the undo trashes only what it made).
-- Read adapters (`core/packs/Adapters.vala`): `WebPageProvider` turns a `ScriptRunner` (Oculus Web gives one over
+  `create.video`, act: `ModelsCreate` asks orbylis-models and saves into a folder; the undo trashes only what it made).
+- Read adapters (`core/packs/Adapters.vala`): `WebPageProvider` turns a `ScriptRunner` (Orbylis Web gives one over
   `WebKit.WebView.evaluate_javascript`) into the page pack's provider: the scripts only read; text and links are capped. `CleanTerminalProvider`
   does the same for a `TerminalSource` (the ghostty-gtk wrapper): control codes out, the end of long output kept.
 - A tool may set `card_style` and implement `explain ()`: the card then shows what the call will change ("Screen brightness 80 → 30")
   before the person decides. The settings tool uses it.
-- Every runner writes what its app offers to `$XDG_DATA_HOME/oculus-marble/tools/<app id>.json` (tool, tier, permissions, watched
-  arguments, undoable): AI Settings > Tools lists it. A Flatpak app needs `--filesystem=xdg-data/oculus-marble/tools:create` to publish it.
+- Every runner writes what its app offers to `$XDG_DATA_HOME/orbylis-marble/tools/<app id>.json` (tool, tier, permissions, watched
+  arguments, undoable): AI Settings > Tools lists it. A Flatpak app needs `--filesystem=xdg-data/orbylis-marble/tools:create` to publish it.
 - `tools/check-no-app-actions` (installed in `bindir`) is the lint every app runs in its tests: no new use of the deprecated Ask panel
   API, no asking the model directly, no running a tool itself (`tool.execute (ctx, ...)`), no tool without tier and permissions. Its
   allowlist (`.marble-lint-allow` in the app's source root) starts empty. To adopt it, add to the app's `meson.build`:

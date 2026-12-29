@@ -186,7 +186,7 @@ async void step (MainLoop loop) {
         mailreg.add_pack (new Marble.MailPack ());
         mailreg.provide ("mail.read", mail);
         mailreg.provide ("mail.write", mail);
-        var mrunner = new Marble.ToolRunner (client, mailreg, "com.oculusdesktop.Mail", new Marble.ToolSettings ());
+        var mrunner = new Marble.ToolRunner (client, mailreg, "org.orbylis.Mail", new Marble.ToolSettings ());
         mrunner.log_func = (a, t, title) => {};
         var mcalls = new PendingCall_holder ();
         int asked = 0;
@@ -241,7 +241,7 @@ async void step (MainLoop loop) {
         dreg.provide ("document.write", d2);
         dreg.provide ("context.read", d2);
         dreg.provide ("selection.read", d2);
-        var drunner = new Marble.ToolRunner (client, dreg, "com.oculusdesktop.Quill", new Marble.ToolSettings ());
+        var drunner = new Marble.ToolRunner (client, dreg, "org.orbylis.Quill", new Marble.ToolSettings ());
         drunner.log_func = (a, t, title) => {};
         var made = yield drunner.draft_from_text ("document.replace_selection", "text", "Shorter.");
         check (made.state == Marble.CallState.PREPARED && d2.replaced == "", "document draft not inert");

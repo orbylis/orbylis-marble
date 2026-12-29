@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-3.0-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop Project
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop Project
  */
 
 // The system's actions on files (Contractor), arranged the way a context menu shows them. Files does the same;
@@ -21,7 +21,7 @@ private interface ContractorService : Object {
     public abstract ContractData[] get_contract_entries_by_mimelist_and_file_size (
         string[] mime_types, int64 file_size
     ) throws GLib.Error;
-    // Also leaves out actions that do not apply where the items are (Oculus's Contractor)
+    // Also leaves out actions that do not apply where the items are (Orbylis's Contractor)
     public abstract ContractData[] get_contract_entries_for_uris (
         string[] uris, string[] mime_types, int64 file_size
     ) throws GLib.Error;

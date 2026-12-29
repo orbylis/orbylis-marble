@@ -49,7 +49,7 @@ int main (string[] args) {
     } catch (Error e) {
         warning ("%s", e.message);
     }
-    panel.use_tools (registry, "com.oculusdesktop.MarbleExample", "document.replace_selection");
+    panel.use_tools (registry, "org.orbylis.MarbleExample", "document.replace_selection");
     window.add (panel);
     window.show_all ();
     window.destroy.connect (Gtk.main_quit);

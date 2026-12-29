@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop
  */
 
 namespace Marble {
@@ -66,7 +66,7 @@ class CreateTool : Tool {
     }
 }
 
-// The create pack over the model service (oculus-models): POST /oculus/v1/{images,music,videos}/generate. The file goes in
+// The create pack over the model service (orbylis-models): POST /orbylis/v1/{images,music,videos}/generate. The file goes in
 // output_dir under a name made from the description.
 public class ModelsCreate : Object, CreateProvider {
     public ModelsClient client { get; construct; }

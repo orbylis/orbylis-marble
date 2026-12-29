@@ -3,7 +3,7 @@ public class ExampleApp : Gtk.Application {
     private Marble.ConsentSheet? consent_sheet = null;
 
     public ExampleApp () {
-        Object (application_id: "com.oculusdesktop.MarbleExample", flags: ApplicationFlags.DEFAULT_FLAGS);
+        Object (application_id: "org.orbylis.MarbleExample", flags: ApplicationFlags.DEFAULT_FLAGS);
     }
 
     protected override void activate () {
@@ -45,7 +45,7 @@ public class ExampleApp : Gtk.Application {
         } catch (Error e) {
             warning ("%s", e.message);
         }
-        panel.use_tools (registry, "com.oculusdesktop.MarbleExample", "document.replace_selection");
+        panel.use_tools (registry, "org.orbylis.MarbleExample", "document.replace_selection");
         window.child = panel;
         window.present ();
 

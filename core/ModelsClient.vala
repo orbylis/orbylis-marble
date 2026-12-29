@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop
  */
 
 namespace Marble {
@@ -35,8 +35,8 @@ public class ChatModel : Object {
     public bool small { get; set; default = false; }
     // From the catalog: the model can call tools (the NPU helper answers in words only)
     public bool tools { get; set; default = false; }
-    // Who serves it ("oculus" for the models on this computer; a paired computer or a cloud provider later)
-    public string provider { get; set; default = "oculus"; }
+    // Who serves it ("orbylis" for the models on this computer; a paired computer or a cloud provider later)
+    public string provider { get; set; default = "orbylis"; }
     // Where it runs: "local", "paired:<computer>" or "cloud:<provider>". Anything but "local" leaves this computer.
     public string origin { get; set; default = "local"; }
     // Where it would run on this computer: npu, gpu, gpu-offload or cpu ("" when not known or not local)
@@ -89,7 +89,7 @@ public class ChatReply : Object {
     public string finish_reason { get; set; default = ""; }
 }
 
-// What an app needs from the desktop's model service (oculus-models, ADR 0041): which chat model to use, an answer that
+// What an app needs from the desktop's model service (orbylis-models, ADR 0041): which chat model to use, an answer that
 // arrives in pieces, and where the model runs. Nothing leaves the computer: the service's socket is private to the user.
 public class ModelsClient : Object {
     public delegate void DeltaFunc (string text);
@@ -114,9 +114,9 @@ public class ModelsClient : Object {
     // carry the agreement; it applies to one request.
     private void stamp (Soup.Message msg, ChatModel model) {
         var h = msg.get_request_headers ();
-        if (app_id != "") h.append ("X-Oculus-App", app_id);
-        if (private_content) h.append ("X-Oculus-Private", "1");
-        if (!model.is_local && consent_given) h.append ("X-Oculus-Consent", "yes");
+        if (app_id != "") h.append ("X-Orbylis-App", app_id);
+        if (private_content) h.append ("X-Orbylis-Private", "1");
+        if (!model.is_local && consent_given) h.append ("X-Orbylis-Consent", "yes");
     }
 
     // A refusal from the service comes with words that name the provider; use them. AI being off is its own case.
@@ -144,8 +144,8 @@ public class ModelsClient : Object {
     }
 
     public ModelsClient (string? socket_path = null) {
-        var path = socket_path ?? Environment.get_variable ("OCULUS_MODELS_SOCKET")
-            ?? Path.build_filename (Environment.get_user_runtime_dir (), "oculus-models", "api.sock");
+        var path = socket_path ?? Environment.get_variable ("ORBYLIS_MODELS_SOCKET")
+            ?? Path.build_filename (Environment.get_user_runtime_dir (), "orbylis-models", "api.sock");
         // An answer can take a while to start (the model loads the first time)
         session = (Soup.Session) Object.new (typeof (Soup.Session),
             "remote-connectable", new UnixSocketAddress (path),
@@ -179,7 +179,7 @@ public class ModelsClient : Object {
         });
         Json.Node? root = null;
         try {
-            root = yield get_json ("/oculus/v1/installs", cancel);
+            root = yield get_json ("/orbylis/v1/installs", cancel);
         } catch (IOError.CANCELLED e) {
             throw new ModelsError.UNAVAILABLE ("The model service did not answer.");
         } finally {
@@ -209,11 +209,11 @@ public class ModelsClient : Object {
     }
 
     // Asks the service to install a model and returns at once; the download goes on in the service. A model that is
-    // already installing is joined. Needs the session bus (a Flatpak: --talk-name=com.oculusdesktop.Models1).
+    // already installing is joined. Needs the session bus (a Flatpak: --talk-name=org.orbylis.Models1).
     public async void start_install (string id) throws Error {
         try {
             var bus = yield Bus.get (BusType.SESSION);
-            yield bus.call ("com.oculusdesktop.Models1", "/com/oculusdesktop/Models1", "com.oculusdesktop.Models1",
+            yield bus.call ("org.orbylis.Models1", "/org/orbylis/Models1", "org.orbylis.Models1",
                             "StartInstall", new Variant ("(s)", id), null, DBusCallFlags.NONE, 10000);
         } catch (Error e) {
             DBusError.strip_remote_error (e);
@@ -224,7 +224,7 @@ public class ModelsClient : Object {
     public async void cancel_install (string id) throws Error {
         try {
             var bus = yield Bus.get (BusType.SESSION);
-            yield bus.call ("com.oculusdesktop.Models1", "/com/oculusdesktop/Models1", "com.oculusdesktop.Models1",
+            yield bus.call ("org.orbylis.Models1", "/org/orbylis/Models1", "org.orbylis.Models1",
                             "CancelInstall", new Variant ("(s)", id), null, DBusCallFlags.NONE, 10000);
         } catch (Error e) {
             DBusError.strip_remote_error (e);
@@ -242,7 +242,7 @@ public class ModelsClient : Object {
 
         ChatModel? fallback = null;
         try {
-            foreach (var n in (yield get_json ("/oculus/v1/catalog", cancel)).get_object ().get_array_member ("models").get_elements ()) {
+            foreach (var n in (yield get_json ("/orbylis/v1/catalog", cancel)).get_object ().get_array_member ("models").get_elements ()) {
                 var o = n.get_object ();
                 var id = o.get_string_member ("id");
                 bool is_installed = false;
@@ -276,7 +276,7 @@ public class ModelsClient : Object {
             installed.add (n.get_object ().get_string_member ("id"));
         }
         var models = new GenericArray<ChatModel> ();
-        foreach (var n in (yield get_json ("/oculus/v1/catalog", cancel)).get_object ().get_array_member ("models").get_elements ()) {
+        foreach (var n in (yield get_json ("/orbylis/v1/catalog", cancel)).get_object ().get_array_member ("models").get_elements ()) {
             var o = n.get_object ();
             var id = o.get_string_member ("id");
             var kind = o.get_string_member ("kind");
@@ -324,7 +324,7 @@ public class ModelsClient : Object {
         var models = new GenericArray<ChatModel> ();
         Json.Node? root = null;
         try {
-            root = yield get_json ("/oculus/v1/models", cancel);
+            root = yield get_json ("/orbylis/v1/models", cancel);
         } catch (ModelsError.FAILED e) {
             models.add (yield find_chat_model (cancel));
             return models;
@@ -581,9 +581,9 @@ public class ModelsClient : Object {
         var node = new Json.Node (Json.NodeType.OBJECT);
         node.set_object (request);
         gen.root = node;
-        var msg = new Soup.Message ("POST", "http://localhost/oculus/v1/" + route);
+        var msg = new Soup.Message ("POST", "http://localhost/orbylis/v1/" + route);
         msg.set_request_body_from_bytes ("application/json", new Bytes (gen.to_data (null).data));
-        if (app_id != "") msg.get_request_headers ().append ("X-Oculus-App", app_id);
+        if (app_id != "") msg.get_request_headers ().append ("X-Orbylis-App", app_id);
         Bytes reply;
         try {
             reply = yield session.send_and_read_async (msg, Priority.DEFAULT, cancel);
@@ -614,7 +614,7 @@ public class ModelsClient : Object {
         foreach (var n in (yield get_json ("/v1/models", cancel)).get_object ().get_array_member ("data").get_elements ()) {
             installed.add (n.get_object ().get_string_member ("id"));
         }
-        foreach (var n in (yield get_json ("/oculus/v1/catalog", cancel)).get_object ().get_array_member ("models").get_elements ()) {
+        foreach (var n in (yield get_json ("/orbylis/v1/catalog", cancel)).get_object ().get_array_member ("models").get_elements ()) {
             var o = n.get_object ();
             var id = o.get_string_member ("id");
             if (o.get_string_member ("kind") != "completion" || !o.has_member ("fim")) continue;
@@ -682,7 +682,7 @@ public class ModelsClient : Object {
     // running (or an older one that does not know) does not count as off: the app shows its own prompt to get it running.
     public async bool is_turned_off (Cancellable? cancel = null) {
         try {
-            var status = (yield get_json ("/oculus/v1/status", cancel)).get_object ();
+            var status = (yield get_json ("/orbylis/v1/status", cancel)).get_object ();
             return status.has_member ("enabled") && !status.get_boolean_member ("enabled");
         } catch (Error e) {
             return false;
@@ -690,12 +690,12 @@ public class ModelsClient : Object {
     }
 
     // True when the service answers and AI is on. A service that is not running is started through D-Bus (a Flatpak needs
-    // --talk-name=com.oculusdesktop.Models1 for that); when it cannot be reached at all, AI counts as unavailable so an app
+    // --talk-name=org.orbylis.Models1 for that); when it cannot be reached at all, AI counts as unavailable so an app
     // shows nothing of it. An older service without the status route is taken to be on.
     public async bool is_enabled (Cancellable? cancel = null) {
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
-                var status = (yield get_json ("/oculus/v1/status", cancel)).get_object ();
+                var status = (yield get_json ("/orbylis/v1/status", cancel)).get_object ();
                 return !status.has_member ("enabled") || status.get_boolean_member ("enabled");
             } catch (ModelsError.UNAVAILABLE e) {
                 if (attempt == 1 || !(yield start_service ())) return false;
@@ -710,7 +710,7 @@ public class ModelsClient : Object {
     private async bool start_service () {
         try {
             var bus = yield Bus.get (BusType.SESSION);
-            yield bus.call ("com.oculusdesktop.Models1", "/com/oculusdesktop/Models1", "org.freedesktop.DBus.Peer",
+            yield bus.call ("org.orbylis.Models1", "/org/orbylis/Models1", "org.freedesktop.DBus.Peer",
                             "Ping", null, null, DBusCallFlags.NONE, 5000);
             // the socket appears a moment after the name does
             yield nap (300);
@@ -732,7 +732,7 @@ public class ModelsClient : Object {
     public async string? loaded_device () {
         try {
             var bus = yield Bus.get (BusType.SESSION);
-            var reply = yield bus.call ("com.oculusdesktop.Models1", "/com/oculusdesktop/Models1", "com.oculusdesktop.Models1",
+            var reply = yield bus.call ("org.orbylis.Models1", "/org/orbylis/Models1", "org.orbylis.Models1",
                                         "GetLoaded", null, new VariantType ("(as)"), DBusCallFlags.NO_AUTO_START, 2000);
             string[] loaded;
             reply.get ("(^as)", out loaded);

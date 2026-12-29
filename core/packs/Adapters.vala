@@ -1,18 +1,18 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop
  */
 
 namespace Marble {
 
-// Read adapters for the page and terminal packs. They are toolkit-free: the web and terminal wrappers (Oculus Web's WebKit
+// Read adapters for the page and terminal packs. They are toolkit-free: the web and terminal wrappers (Orbylis Web's WebKit
 // wrapper, the ghostty-gtk wrapper) supply the one thing that needs the toolkit, and these classes do the rest, so every app
 // that shows a page or a terminal gives the model the same, capped text.
 
 // Where the text of the web and terminal adapters is cut. The model sees the start of a page and the end of terminal output.
 public const int ADAPTER_MAX_CHARS = 20000;
 
-// What Oculus Web's WebKit wrapper supplies: runs a script in the page and gives back what it returned as text
+// What Orbylis Web's WebKit wrapper supplies: runs a script in the page and gives back what it returned as text
 // (WebKit.WebView.evaluate_javascript, the result's to_string ()).
 public abstract class ScriptRunner : Object {
     public abstract async string run_script (string script) throws Error;

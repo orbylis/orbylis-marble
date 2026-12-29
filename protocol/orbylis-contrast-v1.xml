@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<protocol name="oculus_contrast_v1">
+<protocol name="orbylis_contrast_v1">
   <copyright>SPDX-License-Identifier: GPL-3.0-or-later</copyright>
 
-  <interface name="oculus_contrast_v1" version="1">
+  <interface name="orbylis_contrast_v1" version="1">
     <description summary="whether to draw light or dark text over translucent glass">
       A client cannot see what is behind its window, so it cannot tell which text colour is readable on a translucent
       surface. The shell can. Any client may ask, sandboxed ones too, so the shell
@@ -15,12 +15,12 @@
 
     <request name="get_region">
       <description summary="watch part of a surface"/>
-      <arg name="id" type="new_id" interface="oculus_contrast_region_v1"/>
+      <arg name="id" type="new_id" interface="orbylis_contrast_region_v1"/>
       <arg name="surface" type="object" interface="wl_surface"/>
     </request>
   </interface>
 
-  <interface name="oculus_contrast_region_v1" version="1">
+  <interface name="orbylis_contrast_region_v1" version="1">
     <description summary="a translucent part of a surface with text on it">
       The shell tells only whether light or dark text reads better, never what is behind. It answers a few times a
       second at most for each window.

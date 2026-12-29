@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Oculus Desktop Project
+ * Copyright 2026 Orbylis Desktop Project
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
@@ -14,7 +14,7 @@ namespace Marble {
         private const double OPACITY = 0.6;
         private const double SHADE = 0.08;
 
-        private const string NAMESPACE = "io.elementary.settings-daemon.interface";
+        private const string NAMESPACE = "org.orbylis.settings-daemon.interface";
 
         private weak Gtk.Window window;
         private Brand brand;

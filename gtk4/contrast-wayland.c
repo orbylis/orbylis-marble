@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Oculus Desktop Project
+ * Copyright 2026 Orbylis Desktop Project
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
@@ -10,13 +10,13 @@
 #ifdef GDK_WINDOWING_WAYLAND
 
 #include <gdk/wayland/gdkwayland.h>
-#include "oculus-contrast-v1-client-protocol.h"
+#include "orbylis-contrast-v1-client-protocol.h"
 
 struct _MarbleContrastWatch {
   GtkWidget *widget;
   GdkSurface *surface;
   gulong layout_id;
-  struct oculus_contrast_region_v1 *region;
+  struct orbylis_contrast_region_v1 *region;
   int x, y, width, height;
   MarbleContrastFunc func;
   void *user_data;
@@ -25,10 +25,10 @@ struct _MarbleContrastWatch {
 static void
 registry_global (void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version)
 {
-  struct oculus_contrast_v1 **manager = data;
+  struct orbylis_contrast_v1 **manager = data;
 
-  if (strcmp (interface, oculus_contrast_v1_interface.name) == 0)
-    *manager = wl_registry_bind (registry, name, &oculus_contrast_v1_interface, 1);
+  if (strcmp (interface, orbylis_contrast_v1_interface.name) == 0)
+    *manager = wl_registry_bind (registry, name, &orbylis_contrast_v1_interface, 1);
 }
 
 static void
@@ -39,10 +39,10 @@ registry_global_remove (void *data, struct wl_registry *registry, uint32_t name)
 static const struct wl_registry_listener registry_listener = { registry_global, registry_global_remove };
 
 /* Once per process, on a queue of its own so that nothing of GDK's is dispatched from here */
-static struct oculus_contrast_v1 *
+static struct orbylis_contrast_v1 *
 get_manager (struct wl_display *display)
 {
-  static struct oculus_contrast_v1 *manager = NULL;
+  static struct orbylis_contrast_v1 *manager = NULL;
   static gboolean looked = FALSE;
 
   if (!looked)
@@ -67,14 +67,14 @@ get_manager (struct wl_display *display)
 }
 
 static void
-region_foreground (void *data, struct oculus_contrast_region_v1 *region, uint32_t foreground)
+region_foreground (void *data, struct orbylis_contrast_region_v1 *region, uint32_t foreground)
 {
   MarbleContrastWatch *watch = data;
 
-  watch->func (foreground == OCULUS_CONTRAST_REGION_V1_FOREGROUND_DARK, watch->user_data);
+  watch->func (foreground == ORBYLIS_CONTRAST_REGION_V1_FOREGROUND_DARK, watch->user_data);
 }
 
-static const struct oculus_contrast_region_v1_listener region_listener = { region_foreground };
+static const struct orbylis_contrast_region_v1_listener region_listener = { region_foreground };
 
 static void
 update_region (MarbleContrastWatch *watch)
@@ -100,7 +100,7 @@ update_region (MarbleContrastWatch *watch)
   watch->y = y;
   watch->width = width;
   watch->height = height;
-  oculus_contrast_region_v1_set_region (watch->region, x, y, width, height);
+  orbylis_contrast_region_v1_set_region (watch->region, x, y, width, height);
 }
 
 static void
@@ -119,7 +119,7 @@ marble_contrast_watch_new (GtkWidget *widget, MarbleContrastFunc func, void *use
     return NULL;
 
   struct wl_display *display = gdk_wayland_display_get_wl_display (gdk_surface_get_display (surface));
-  struct oculus_contrast_v1 *manager = get_manager (display);
+  struct orbylis_contrast_v1 *manager = get_manager (display);
   if (manager == NULL)
     return NULL;
 
@@ -128,8 +128,8 @@ marble_contrast_watch_new (GtkWidget *widget, MarbleContrastFunc func, void *use
   watch->surface = g_object_ref (surface);
   watch->func = func;
   watch->user_data = user_data;
-  watch->region = oculus_contrast_v1_get_region (manager, gdk_wayland_surface_get_wl_surface (surface));
-  oculus_contrast_region_v1_add_listener (watch->region, &region_listener, watch);
+  watch->region = orbylis_contrast_v1_get_region (manager, gdk_wayland_surface_get_wl_surface (surface));
+  orbylis_contrast_region_v1_add_listener (watch->region, &region_listener, watch);
   watch->layout_id = g_signal_connect_after (surface, "layout", G_CALLBACK (surface_layout), watch);
 
   return watch;
@@ -139,7 +139,7 @@ void
 marble_contrast_watch_set_glass (MarbleContrastWatch *watch, double red, double green, double blue, double alpha)
 {
   update_region (watch);
-  oculus_contrast_region_v1_set_glass (watch->region,
+  orbylis_contrast_region_v1_set_glass (watch->region,
                                        (uint32_t) (red * 255), (uint32_t) (green * 255),
                                        (uint32_t) (blue * 255), (uint32_t) (alpha * 255));
 }
@@ -149,7 +149,7 @@ marble_contrast_watch_free (MarbleContrastWatch *watch)
 {
   g_signal_handler_disconnect (watch->surface, watch->layout_id);
   g_object_unref (watch->surface);
-  oculus_contrast_region_v1_destroy (watch->region);
+  orbylis_contrast_region_v1_destroy (watch->region);
   g_free (watch);
 }
 

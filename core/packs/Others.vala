@@ -1,6 +1,6 @@
 /*
  * SPDX-License-Identifier: LGPL-2.1-or-later
- * SPDX-FileCopyrightText: 2026 Oculus Desktop
+ * SPDX-FileCopyrightText: 2026 Orbylis Desktop
  */
 
 namespace Marble {
@@ -179,7 +179,7 @@ public interface TerminalProvider : Object {
 }
 
 // terminal.read_last_output, terminal.read_selection (read). No tools that run anything: running commands is the agent's
-// domain (oculus-agent), and a command is never a tool.
+// domain (orbylis-agent), and a command is never a tool.
 public class TerminalPack : ToolPack {
     public override string id { get { return "terminal"; } }
 
