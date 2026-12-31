@@ -5,13 +5,20 @@
 
 namespace Marble {
 
-// What the person sees for one call a model made: what it reads, suggests or wants to do, and the buttons that decide. Allow
-// and Accept only count when they come from a real click or key press (the card tells HumanGate; a script calling clicked ()
-// gets nothing). Everything a model causes shows up as one of these.
+/**
+ * What the person sees for one call a model made: what it reads, suggests or wants to do, and the buttons that decide.
+ *
+ * Allow, Accept and Undo only count when they follow a real click or key press; calling clicked () from code does
+ * nothing.
+ */
 public class ToolCard : Gtk.Box {
+    /** The call the card shows. */
     public PendingCall call { get; construct; }
+    /** Issues the ticket that a press by the person turns into permission to run the call. */
     public HumanGate gate { get; construct; }
+    /** Where Always Allow is recorded. */
     public ToolSettings settings { get; construct; }
+    /** The app the call belongs to, as named in the tool settings. */
     public string app_id { get; construct; }
 
     // The newest real press inside the card, from the input controllers below
@@ -26,6 +33,14 @@ public class ToolCard : Gtk.Box {
     private Gtk.Box buttons;
     private Gtk.Spinner spinner;
 
+    /**
+     * Creates the card for a call; it follows the call's state.
+     *
+     * @param call the call
+     * @param gate issues the ticket for the person's presses
+     * @param settings the person's tool settings
+     * @param app_id the app the call belongs to
+     */
     public ToolCard (PendingCall call, HumanGate gate, ToolSettings settings, string app_id) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 6, call: call, gate: gate, settings: settings, app_id: app_id);
         AskPanel.css (this, "marble-card");

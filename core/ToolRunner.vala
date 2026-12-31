@@ -5,40 +5,55 @@
 
 namespace Marble {
 
+/** Where a tool call is in its life. */
 public enum CallState {
-    // The card asks the person (Act)
+    /** The card asks the person before the call runs. */
     ASKING,
+    /** The call is running. */
     RUNNING,
-    // A Draft tool has prepared its suggestion; nothing has changed yet
+    /** A draft tool has prepared its suggestion; nothing has changed yet. */
     PREPARED,
-    // Done (a Read, or an Act that ran, or a Draft that was accepted)
+    /** It ran, or its draft was accepted. */
     DONE,
-    // The policy or the person said no
+    /** The policy or the person said no. */
     DENIED,
+    /** It ran into an error. */
     FAILED,
-    // A Draft that was dismissed
+    /** A draft that was dismissed. */
     DISMISSED,
+    /** The action was taken back. */
     UNDONE
 }
 
-// One call a model asked for, as the card shows it. The widgets watch `changed`, and the person's click comes back through
-// accept (), reject () and undo (), each with a ticket from HumanGate where it needs one.
+/**
+ * One call a model asked for, as the card shows it.
+ *
+ * Widgets watch {@link Marble.PendingCall.changed}; the person's click comes back through {@link
+ * Marble.PendingCall.accept}, {@link Marble.PendingCall.reject} and {@link Marble.PendingCall.undo}.
+ */
 public class PendingCall : Object {
+    /** The call's identifier. */
     public string id { get; construct; }
+    /** The tool called. */
     public Tool tool { get; construct; }
+    /** The arguments of the call. */
     public Json.Object args { get; construct; }
+    /** Where the call is now. */
     public CallState state { get; private set; default = CallState.RUNNING; }
-    // What the card says the call does
+    /** What the card says the call does. */
     public string title { get; private set; default = ""; }
-    // The suggestion (Draft) or what happened
+    /** The suggestion of a draft, or what happened. */
     public string detail { get; private set; default = ""; }
-    // The reason for a denial or a failure
+    /** Why the call was refused or failed. */
     public string reason { get; private set; default = ""; }
+    /** Argument values the person cannot see anywhere in the turn. */
     public string[] flagged { get; set; default = {}; }
-    // Where outside text in this turn came from, shown on an Act card
+    /** Where outside text in this turn came from, shown on the card. */
     public string[] sources { get; set; default = {}; }
+    /** Whether the card may offer "always allow". */
     public bool offer_always_allow { get; set; default = false; }
 
+    /** The state or text of the call changed. */
     public signal void changed ();
 
     internal ToolRunner? owner = null;
@@ -48,6 +63,7 @@ public class PendingCall : Object {
     // Decided already: a handler of `changed` may press the button before the loop has started to wait
     private bool decided = false;
 
+    /** Makes a call of a tool with its arguments. */
     public PendingCall (string id, Tool tool, Json.Object args) {
         Object (id: id, tool: tool, args: args);
         title = tool.describe (args);
@@ -80,7 +96,13 @@ public class PendingCall : Object {
         }
     }
 
-    // The person pressed Allow on an Act card, or Accept on a Draft card. A ticket from a real click or key press is required.
+    /**
+     * The person pressed Allow on an act card, or Accept on a draft card.
+     *
+     * Throws {@link Marble.ToolError.NEEDS_HUMAN} without a good ticket for this call.
+     *
+     * @param ticket a ticket from {@link Marble.HumanGate.grant}
+     */
     public async void accept (Ticket? ticket) throws Error {
         if (owner == null || !owner.gate.redeem (ticket, id)) {
             throw new ToolError.NEEDS_HUMAN ("This needs a click or a key press from the person.");
@@ -92,6 +114,7 @@ public class PendingCall : Object {
         }
     }
 
+    /** The person said no to an act card, or dismissed a draft. */
     public void reject () {
         if (state == CallState.ASKING) {
             update (CallState.DENIED, null, _("You said no."));
@@ -101,7 +124,7 @@ public class PendingCall : Object {
         }
     }
 
-    // Takes an Act (or an accepted draft that can be) back
+    /** Takes back a call that is done. */
     public async void undo () throws Error {
         if (state != CallState.DONE || owner == null) return;
         yield owner.undo_call (this);
@@ -128,39 +151,59 @@ internal class RunnerHistory : Object, HistoryProvider {
     }
 }
 
-// The loop of one question: asks the model, hands each tool call it makes to the policy, runs what the policy allows, shows
-// the rest as cards, and gives the answers back to the model until it has nothing more to ask. Every call is logged to Activity.
-// Nothing here knows an app: the tools do.
+/**
+ * Runs one question: asks the model, hands each tool call to the policy, runs what it allows, shows cards, and gives
+ * the answers back to the model until it has nothing more to ask.
+ *
+ * Every call is logged to Activity.
+ */
 public class ToolRunner : Object, HistoryProvider {
+    /** Receives a call to show. */
     public delegate void CardFunc (PendingCall call);
-    // Where a log line goes (Activity by default; tests collect them)
+    /** Receives one line of the log of what the model did. */
     public delegate void LogFunc (string app_id, string tool_name, string title);
 
+    /** The app's tools. */
     public ToolRegistry registry { get; construct; }
+    /** The app the tools belong to. */
     public string app_id { get; construct; }
+    /** The person's choices about tools. */
     public ToolSettings settings { get; construct; }
+    /** Issues and checks the tickets that accepting a card needs. */
     public HumanGate gate { get; construct; }
+    /** The client used to ask the model. */
     public ModelsClient client { get; construct; }
-    // Set when a parent has to allow Acts for this account (Family)
+    /** Set when a parent has to allow changes for this account. */
     public bool acts_need_parent { get; set; default = false; }
-    // Where the text the app shares with the question came from when it is outside text (a message, a page): the turn counts
-    // as tainted, and nothing in that text vouches for an address or a name. Leave null for text the person wrote or chose.
+    /**
+     * Set to where the text shared with the question came from when it is outside text (a message, a page): the turn
+     * then counts as tainted.
+     *
+     * Leave null for text the person wrote or chose.
+     */
     public string? visible_source { get; set; default = null; }
-    // Values the app knows are on the person's screen (the sender and recipients of the message in view)
+    /** Values the app knows are on the person's screen, such as the sender and recipients of the message in view. */
     public string[] known_values { get; set; default = {}; }
-    // Limits of one question (see TurnState); the defaults suit an edit or a lookup
+    /** How many times one question may ask the model. */
     public int max_rounds { get; set; default = TurnState.MAX_ROUNDS; }
+    /** How many tool calls one question may make. */
     public int max_calls { get; set; default = TurnState.MAX_CALLS; }
-    // For an app that needs an answer in words: when set, the last round offers no tools and tells the model this, so a model
-    // still looking things up answers with what it has. Unset, the last round is like the others.
+    /** When set, the last round offers no tools and tells the model this text, so it answers with what it has. */
     public string? last_round_prompt { get; set; default = null; }
+    /** Where log lines go; Activity by default. */
     public LogFunc? log_func = null;
 
-    // A new card: a call to show
+    /** A new call to show. */
     public signal void card (PendingCall call);
 
+    /** The state of the current question. */
     public TurnState turn { get; private set; default = new TurnState (); }
 
+    /**
+     * Makes a runner for an app's tools.
+     *
+     * Also provides the history.write permission and publishes the registry's declaration.
+     */
     public ToolRunner (ModelsClient client, ToolRegistry registry, string app_id, ToolSettings? settings = null, HumanGate? gate = null) {
         Object (client: client, registry: registry, app_id: app_id, settings: settings ?? new ToolSettings (),
                 gate: gate ?? new HumanGate ());
@@ -178,15 +221,18 @@ public class ToolRunner : Object, HistoryProvider {
 
     private PendingCall? last_done = null;
 
+    /** The title of the last change made that can still be undone, or null. */
     public string? last_action_title () {
         return last_done != null && last_done.state == CallState.DONE && last_done.tool.undoable ? last_done.title : null;
     }
 
+    /** Takes back the last change made. */
     public async void undo_last_action () throws Error {
         if (last_action_title () == null) throw new ToolError.FAILED ("There is nothing to undo.");
         yield last_done.undo ();
     }
 
+    /** What a model can do with tools. */
     public static ToolSupport support_of (ChatModel model) {
         if (!model.tools) return ToolSupport.NONE;
         return model.small ? ToolSupport.READ_ONLY : ToolSupport.FULL;
@@ -199,8 +245,16 @@ public class ToolRunner : Object, HistoryProvider {
         return o;
     }
 
-    // Asks the model with the app's tools. `visible` is what the person can see that goes with the question (the selection they
-    // chose to share). Returns the model's closing words.
+    /**
+     * Asks the model with the app's tools and runs the calls it makes.
+     *
+     * @param model the model to ask
+     * @param system an optional system message
+     * @param user the question
+     * @param visible what the person can see that goes with the question, such as the selection they shared
+     * @param on_delta called with each piece of the answer as it arrives
+     * @return the model's closing words
+     */
     public async string run (ChatModel model, string? system, string user, string visible, ModelsClient.DeltaFunc? on_delta,
                              Cancellable? cancel = null) throws Error {
         turn = new TurnState () { max_rounds = max_rounds, max_calls = max_calls };
@@ -263,8 +317,15 @@ public class ToolRunner : Object, HistoryProvider {
         return last;
     }
 
-    // A model that answers in words only: its answer becomes a call to the app's own draft tool (for example
-    // document.replace_selection), through the same policy and the same Accept card, so the person decides the same way.
+    /**
+     * For a model that answers in words only: turns its answer into a call of the app's own draft tool, with the same
+     * Accept card.
+     *
+     * @param tool_name the draft tool
+     * @param arg_name the argument that receives the text
+     * @param text the model's answer
+     * @return the call made, or null
+     */
     public async PendingCall? draft_from_text (string tool_name, string arg_name, string text) throws Error {
         var tool = registry.find (tool_name);
         if (tool == null || tool.tier != ToolTier.DRAFT) {
@@ -421,8 +482,9 @@ public class ToolRunner : Object, HistoryProvider {
     }
 }
 
-// Writes what the model did to the person's Activity (org.orbylis.Activity1): the tool's name and what it did
+/** Writes what the model did to the person's Activity. */
 public class ActivityLog : Object {
+    /** Records the use of a tool, without waiting and without starting Activity if it is not running. */
     public static void record (string app_id, string tool_name, string title) {
         Bus.get.begin (BusType.SESSION, null, (obj, res) => {
             try {

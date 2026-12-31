@@ -15,6 +15,7 @@ public class FileGrid : Gtk.Widget, FileView {
     /** How far inside a cell the rubberband has to reach to take it */
     private const int BAND_INSET = 6;
 
+    /** The items, each a {@link Marble.FileItem}, and which are selected. */
     public Gtk.SelectionModel model { get; construct; }
 
     private int _zoom_level = DEFAULT_LEVEL;
@@ -158,7 +159,7 @@ public class FileGrid : Gtk.Widget, FileView {
     }
 
     private bool _tooltips_on_name = false;
-    /** With {@link name_tooltips}: whether one shows only with the pointer on the name, not anywhere on the cell */
+    /** With {@link Marble.FileView.name_tooltips}: whether one shows only with the pointer on the name, not anywhere on the cell */
     public bool tooltips_on_name {
         get { return _tooltips_on_name; }
         set {
@@ -291,6 +292,11 @@ public class FileGrid : Gtk.Widget, FileView {
         }
     """;
 
+    /**
+     * Creates an icon grid.
+     *
+     * @param model the items, each a {@link Marble.FileItem}
+     */
     public FileGrid (Gtk.SelectionModel model) {
         Object (model: model);
     }
@@ -437,6 +443,7 @@ public class FileGrid : Gtk.Widget, FileView {
         zoom_level = DEFAULT_LEVEL;
     }
 
+    /** The positions of the selected items in the model. */
     public uint[] get_selected () {
         var bitset = model.get_selection ();
         var result = new uint[(uint) bitset.get_size ()];
@@ -520,6 +527,12 @@ public class FileGrid : Gtk.Widget, FileView {
         return cell_at (position);
     }
 
+    /**
+     * Selects an item and renames it in place. Does nothing when the view is not renamable or the item has no cell on
+     * screen.
+     *
+     * @param position the item's position in the model
+     */
     public void start_rename (uint position) {
         var cell = cell_at (position);
         if (cell == null || !renamable) {

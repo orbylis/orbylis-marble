@@ -31,6 +31,8 @@ marble_core = library(
     dependencies: core_deps + [meson.get_compiler('vala').find_library('posix')],
     vala_header: 'marble-core.h',
     vala_vapi: 'marble-core-1.vapi',
+    # The API reference reads its descriptions from the installed vapi
+    vala_args: ['--vapi-comments'],
     vala_gir: 'MarbleCore-1.gir',
     install: true,
     install_dir: [true, get_option('includedir') / 'marble-core-1', true, true],

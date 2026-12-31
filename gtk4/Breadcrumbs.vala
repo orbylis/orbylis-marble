@@ -9,12 +9,19 @@ namespace Marble {
 public class Crumb : GLib.Object {
     /** The text, or null or "" for a crumb that is its icon alone */
     public string? label { get; construct; }
+    /** The icon, or null for none. */
     public GLib.Icon? icon { get; construct; }
     /** What the tooltip calls it; the label where not set */
     public string name { get; set; }
     /** The application's own, a location for instance */
     public GLib.Object? data { get; set; }
 
+    /**
+     * Creates a crumb.
+     *
+     * @param label the text, or null for a crumb that is its icon alone
+     * @param icon the icon, or null
+     */
     public Crumb (string? label, GLib.Icon? icon = null) {
         Object (label: label, icon: icon);
     }
@@ -61,6 +68,11 @@ public class Breadcrumbs : Gtk.Widget {
 
     /** A crumb was clicked; state has the keys that were held */
     public signal void activated (int index, Gdk.ModifierType state);
+    /**
+     * A crumb was clicked with the middle button.
+     *
+     * @param index which crumb, from 0 for the outermost
+     */
     public signal void middle_clicked (int index);
     /** A menu is wanted for a crumb, at a point of this widget */
     public signal void context_menu_requested (int index, double x, double y);
@@ -161,10 +173,17 @@ public class Breadcrumbs : Gtk.Widget {
         base.dispose ();
     }
 
+    /** How many crumbs the path has, not counting those on their way out. */
     public int n_crumbs {
         get { return parts.length - leaving; }
     }
 
+    /**
+     * The crumb at a position.
+     *
+     * @param index from 0 for the outermost
+     * @return the crumb, or null when there is none there
+     */
     public Crumb? get_crumb (int index) {
         return index >= 0 && index < n_crumbs ? parts[index].crumb : null;
     }
@@ -199,6 +218,11 @@ public class Breadcrumbs : Gtk.Widget {
         get { return tick != 0; }
     }
 
+    /**
+     * Sets the types a drop on a crumb may carry. Until this is called, nothing can be dropped.
+     *
+     * @param types the accepted types
+     */
     public void set_drop_types (Type[] types) {
         drop_target.set_gtypes (types);
     }

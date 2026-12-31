@@ -5,18 +5,32 @@
 
 namespace Marble {
 
-// What the person sees before an app first uses a model that runs outside this computer: where it goes, exactly what is
-// sent (the caller lists the parts and their sizes), and a box to stop asking for this app. The answer comes back through
-// `answered`; nothing is sent until it says yes.
+/**
+ * What the person sees before an app first uses a model that runs outside this computer: where the data goes, exactly
+ * what is sent, and a box to stop asking for this app.
+ *
+ * The answer comes back through {@link Marble.ConsentSheet.answered}; the caller must send nothing until it says yes.
+ */
 public class ConsentSheet : Object {
-    // `agreed` is the person's answer; `remember` is the "Don't ask again for this app" box
+    /**
+     * The person decided.
+     *
+     * @param agreed whether they chose Send
+     * @param remember whether they also ticked "Don't ask again for this app"; false unless they agreed
+     */
     public signal void answered (bool agreed, bool remember);
 
     private Granite.MessageDialog dialog;
     private Gtk.CheckButton remember_box;
 
-    // `app_name` is what the person calls the app, `items` the parts that would leave ("Your question", "The text you
-    // chose: 1,240 characters"). Nothing else is sent, and the sheet says so.
+    /**
+     * Builds the sheet; {@link Marble.ConsentSheet.present} shows it.
+     *
+     * @param parent the window it is modal for, if any
+     * @param model the model the data would be sent to
+     * @param app_name what the person calls the app
+     * @param items the parts that would leave the computer, such as "Your question"
+     */
     public ConsentSheet (Gtk.Window? parent, ChatModel model, string app_name, string[] items) {
         var where_to = destination (model);
         dialog = new Granite.MessageDialog.with_image_from_icon_name (
@@ -90,11 +104,12 @@ public class ConsentSheet : Object {
         return _("%s, one of your own computers, over your Tailscale network").printf (target_name (model));
     }
 
+    /** The sheet's dialog window. */
     public Gtk.Window window {
         get { return dialog; }
     }
 
-    // Shows the sheet
+    /** Shows the sheet. */
     public void present () {
 #if GTK4
         dialog.present ();

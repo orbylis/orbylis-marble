@@ -45,7 +45,7 @@ foreach major : get_option('granite')
             files('Flat.vala'),
             contrast_protocol,
             dependencies: gtk4_deps,
-            vala_args: ['--vapidir', meson.project_build_root() / 'core', '--pkg', 'marble-core-1', '--define', 'GTK4'],
+            vala_args: ['--vapidir', meson.project_build_root() / 'core', '--pkg', 'marble-core-1', '--define', 'GTK4', '--vapi-comments'],
             vala_header: 'marble-' + major + '.h',
             vala_vapi: 'marble-' + major + '.vapi',
             install: true,

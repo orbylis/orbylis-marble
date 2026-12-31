@@ -11,12 +11,16 @@ namespace Marble {
  * means, what is suggested for it and what the buttons do is the application's.
  */
 public class NavigationBar : Gtk.Widget {
+    /** The bar's height in pixels. */
     public const int HEIGHT = 27;
+    /** The bar's height in pixels when {@link Marble.NavigationBar.flat}. */
     public const int FLAT_HEIGHT = 32;
     private const int HEADER_HEIGHT = 40;
+    /** The narrowest the bar asks to be, in pixels. */
     public const int MINIMUM_WIDTH = 254;
     /** Up to here the bar is as wide as the room it has */
     public const int TIGHTENING_WIDTH = 560;
+    /** The widest the bar gets, in pixels, unless it fills the header. */
     public const int MAXIMUM_WIDTH = 860;
     /** The room in which the bar reaches its maximum */
     private const int FULL_ROOM = TIGHTENING_WIDTH + 3 * (MAXIMUM_WIDTH - TIGHTENING_WIDTH);
@@ -43,10 +47,13 @@ public class NavigationBar : Gtk.Widget {
     public signal bool return_pressed (Gdk.ModifierType modifiers);
     /** The left button was clicked, and it has no {@link left_popover} */
     public signal void left_activated ();
+    /** The refresh button was clicked. */
     public signal void refresh ();
+    /** The stop button was clicked while {@link Marble.NavigationBar.loading}. */
     public signal void stop ();
     /** Editing began: the field holds the starting text */
     public signal void edit_started ();
+    /** Editing ended. */
     public signal void edit_ended ();
     /** Return, or the go button */
     public signal void accepted (string text);
@@ -86,12 +93,17 @@ public class NavigationBar : Gtk.Widget {
     public bool show_right_button { get; set; default = true; }
     /** Whether a click beside the content, or Ctrl+L, starts editing; {@link start_editing} does in any case */
     public bool editable { get; set; default = true; }
+    /** Shown in the field while it has nothing to show. */
     public string placeholder { get; set; default = ""; }
+    /** Shown in the field's place while editing a search. */
     public string search_placeholder { get; set; default = ""; }
+    /** Whether the field is being edited. */
     public bool editing { get; private set; default = false; }
+    /** Whether the current editing is a search. */
     public bool searching { get; private set; default = false; }
 
     private string _left_icon_name = "view-more-symbolic";
+    /** The icon of the bar's own button at the start. */
     public string left_icon_name {
         get { return _left_icon_name; }
         set {
@@ -100,6 +112,7 @@ public class NavigationBar : Gtk.Widget {
         }
     }
 
+    /** The tooltip of the bar's own button at the start. */
     public string? left_tooltip {
         get { return left_button.tooltip_text; }
         set { left_button.tooltip_text = value; }
@@ -191,6 +204,7 @@ public class NavigationBar : Gtk.Widget {
     }
 
     private bool _can_refresh = true;
+    /** Whether the refresh button can be clicked. */
     public bool can_refresh {
         get { return _can_refresh; }
         set {
@@ -999,6 +1013,7 @@ public class NavigationBar : Gtk.Widget {
         }
     }
 
+    /** Opens the suggestions while editing; does nothing when there are none to show. */
     public void show_suggestions () {
         if (suggestions.child == null || !editing) {
             return;
@@ -1007,6 +1022,7 @@ public class NavigationBar : Gtk.Widget {
         suggestions.popup ();
     }
 
+    /** Closes the suggestions. */
     public void hide_suggestions () {
         suggestions.popdown ();
     }

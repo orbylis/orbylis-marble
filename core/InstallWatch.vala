@@ -5,27 +5,34 @@
 
 namespace Marble {
 
-// One install as the model service reports it (/orbylis/v1/installs)
+/** One install as the model service reports it. */
 public class InstallStatus : Object {
+    /** The identifier of the model being installed. */
     public string id { get; set; default = ""; }
+    /** The model's name. */
     public string name { get; set; default = ""; }
-    // queued, downloading, verifying, done or failed
+    /** "queued", "downloading", "verifying", "done" or "failed". */
     public string state { get; set; default = "queued"; }
+    /** Bytes downloaded so far. */
     public int64 done { get; set; default = 0; }
+    /** Bytes to download in all; 0 while not known. */
     public int64 total { get; set; default = 0; }
-    // bytes a second
+    /** Download speed in bytes per second. */
     public int64 speed { get; set; default = 0; }
+    /** Why the install failed, when it did. */
     public string message { get; set; default = ""; }
 
+    /** Whether the install is still under way. */
     public bool active {
         get { return state == "queued" || state == "downloading" || state == "verifying"; }
     }
 
-    // 0 to 1; 0 while the size is not known
+    /** Progress from 0 to 1; 0 while the size is not known. */
     public double fraction {
         get { return total > 0 ? ((double) done / total).clamp (0, 1) : 0; }
     }
 
+    /** Reads an install from the service's JSON; members that are missing keep their defaults. */
     public static InstallStatus from_json (Json.Object o) {
         var s = new InstallStatus ();
         if (o.has_member ("id")) s.id = o.get_string_member ("id");
@@ -38,7 +45,7 @@ public class InstallStatus : Object {
         return s;
     }
 
-    // "1.2 GB of 4.0 GB · 30% · 12 MB/s", or what the install is doing when there are no bytes to count
+    /** A translated line saying how the install is going, such as "1.2 GB of 4.0 GB · 30% · 12 MB/s". */
     public string describe () {
         switch (state) {
             case "queued":
@@ -58,25 +65,34 @@ public class InstallStatus : Object {
     }
 }
 
-// Follows the install of one model. The install itself runs in the model service and never times out; only each look at
-// how it is going does. An app starts one when it wants a model, or attaches to one that is already running (started by
-// another app or by AI Settings), and keeps it until the install is over: apps showing "not installed" while a download
-// goes on in the background is what this is for.
+/**
+ * Follows the install of one model.
+ *
+ * The install runs in the model service and never times out. An app starts one when it wants a model, or attaches to
+ * one that is already running, and keeps the watch until the install is over.
+ */
 public class InstallWatch : Object {
+    /** The client used to talk to the model service. */
     public ModelsClient client { get; construct; }
+    /** The identifier of the model being watched. */
     public string model_id { get; construct; }
-    // What the person sees for the model before the service has said (a catalog name)
+    /** What the person sees for the model before the service has named it. */
     public string model_name { get; set; default = ""; }
-    // The latest status the service gave, null until there is one
+    /** The latest status of the install, null until there is one, and again after it is cancelled. */
     public InstallStatus? status { get; private set; default = null; }
-    // True while the service cannot be reached: the watch keeps asking
+    /** True while the service cannot be reached; the watch keeps asking. */
     public bool service_lost { get; private set; default = false; }
-    // True from attach/start until the install is over
+    /** True from attaching or starting until the install is over. */
     public bool watching { get; private set; default = false; }
 
-    // The status changed (progress, a new state)
+    /** The status changed: progress, or a new state. */
     public signal void changed ();
-    // The install is over: installed, or why not (error is empty when the person cancelled it)
+    /**
+     * The install is over.
+     *
+     * @param installed whether the model is now installed
+     * @param error why not; empty when installed or when the person cancelled it
+     */
     public signal void finished (bool installed, string error);
 
     uint source = 0;
@@ -86,6 +102,10 @@ public class InstallWatch : Object {
     // How long the service can fail to answer before it counts as lost, in polls
     const int LOST_AFTER = 3;
 
+    /**
+     * Makes a watch for one model. It does nothing until {@link Marble.InstallWatch.attach} or {@link
+     * Marble.InstallWatch.start} is called.
+     */
     public InstallWatch (ModelsClient client, string model_id) {
         Object (client: client, model_id: model_id);
     }
@@ -94,8 +114,13 @@ public class InstallWatch : Object {
         stop ();
     }
 
-    // Looks once for an install of this model that is already running, and follows it if there is. Returns whether there
-    // was one. A failed install that nobody has seen is reported as well, so a retry can be offered.
+    /**
+     * Looks once for an install of this model that is already running, and follows it if there is one.
+     *
+     * A failed install is reported through {@link Marble.InstallWatch.finished}, so a retry can be offered.
+     *
+     * @return whether there is an install to follow
+     */
     public async bool attach () {
         if (watching) return true;
         try {
@@ -115,7 +140,7 @@ public class InstallWatch : Object {
         }
     }
 
-    // Asks the service to install the model (joining an install that is already running) and follows it
+    /** Asks the service to install the model, joining an install already running, and follows it. */
     public async void start () {
         if (watching && !cancelling) return;
         cancelling = false;
@@ -138,6 +163,7 @@ public class InstallWatch : Object {
         yield poll ();
     }
 
+    /** Asks the service to cancel the install being watched. */
     public async void cancel () {
         if (!watching) return;
         cancelling = true;
@@ -150,6 +176,7 @@ public class InstallWatch : Object {
         yield poll ();
     }
 
+    /** Stops following. The install itself goes on in the service. */
     public void stop () {
         if (source != 0) {
             Source.remove (source);

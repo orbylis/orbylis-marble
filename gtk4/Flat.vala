@@ -15,14 +15,22 @@
 namespace Marble.Flat {
     private const string PANE = "glass-pane";
 
-    // Marks `widget`, which holds its own header bar, as a flat page
+    /**
+     * Marks a widget that holds its own header bar as a flat page.
+     *
+     * @param widget the page
+     */
     public void page (Gtk.Widget widget) {
         widget.add_css_class (Granite.STYLE_CLASS_BACKGROUND);
         widget.add_css_class (PANE);
         follow (widget);
     }
 
-    // Marks `widget`, which holds its own header bar, as the sidebar beside a flat page
+    /**
+     * Marks a widget that holds its own header bar as the sidebar beside a flat page.
+     *
+     * @param widget the sidebar
+     */
     public void sidebar (Gtk.Widget widget) {
         widget.add_css_class (Granite.STYLE_CLASS_SIDEBAR);
         widget.add_css_class (PANE);
@@ -86,7 +94,7 @@ namespace Marble.Flat {
     }
 }
 
-// A flat page: append its header bar first, then what it shows
+/** A flat page: a vertical box to which the header bar is appended first, then what the page shows. */
 public class Marble.FlatPage : Gtk.Box {
     construct {
         orientation = VERTICAL;
@@ -94,7 +102,7 @@ public class Marble.FlatPage : Gtk.Box {
     }
 }
 
-// The sidebar beside a flat page: append its header bar first, then the list
+/** The sidebar beside a flat page: a vertical box to which the header bar is appended first, then the list. */
 public class Marble.FlatSidebar : Gtk.Box {
     construct {
         orientation = VERTICAL;
@@ -102,10 +110,13 @@ public class Marble.FlatSidebar : Gtk.Box {
     }
 }
 
-// A sidebar beside a page, resizable, filling its window
+/** A {@link Marble.FlatSidebar} beside a {@link Marble.FlatPage}, resizable, filling its window. */
 public class Marble.FlatLayout : Gtk.Box {
+    /** The pane that holds the sidebar and the page. */
     public Gtk.Paned paned { get; private set; }
+    /** The sidebar, at the start. */
     public FlatSidebar sidebar { get; private set; }
+    /** The page. */
     public FlatPage page { get; private set; }
 
     construct {

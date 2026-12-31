@@ -5,27 +5,35 @@
 
 namespace Marble {
 
-// One setting the model may look at and change. The list is a catalogue the system gives the pack: a setting that is not in it
-// cannot be named, so the model never reaches an arbitrary key.
+/** One setting the model may look at and change. A setting that is not in the catalogue cannot be named. */
 public class SettingEntry : Object {
-    // "display.night-light"
+    /** The setting's identifier, such as "display.night-light". */
     public string id { get; construct; }
-    // "Night Light"
+    /** Its name, such as "Night Light". */
     public string label { get; construct; }
+    /** What it does. */
     public string description { get; construct; default = ""; }
-    // "bool" (on, off), "choice" (one of choices), "number" (min to max) or "text"
+    /** "bool" (on or off), "choice" (one of the choices), "number" (min to max) or "text". */
     public string kind { get; construct; default = "bool"; }
+    /** The values of a choice setting. */
     public string[] choices { get; construct set; default = {}; }
+    /** The smallest value of a number setting. */
     public double min { get; set; default = 0; }
+    /** The largest value of a number setting. */
     public double max { get; set; default = 100; }
-    // Changing it needs the person's authorization from the system (polkit), through Contractor, on top of the card
+    /** Changing it also needs the system's authorization. */
     public bool privileged { get; set; default = false; }
 
+    /** Describes a setting. */
     public SettingEntry (string id, string label, string kind = "bool", string description = "") {
         Object (id: id, label: label, kind: kind, description: description);
     }
 
-    // The value as the settings store keeps it, or throws BAD_ARGUMENTS with what is allowed
+    /**
+     * Checks a value and returns it as the settings store keeps it.
+     *
+     * Throws {@link Marble.ToolError.BAD_ARGUMENTS} with what is allowed.
+     */
     public string validate (string value) throws ToolError {
         var v = value.strip ();
         switch (kind) {
@@ -51,30 +59,38 @@ public class SettingEntry : Object {
         }
     }
 
+    /** A stored value as shown to the person. */
     public string describe_value (string value) {
         if (kind == "bool") return value == "on" ? _("On") : _("Off");
         return value;
     }
 }
 
-// Asks the system whether the person may do something that needs authorization (polkit, through Contractor). The authorization
-// dialog is the system's own, and it is the person who answers it.
+/** Asks the system whether the person may do something that needs authorization. The dialog is the system's own. */
 public interface Authorizer : Object {
+    /**
+     * Asks for authorization to change a setting.
+     *
+     * @return whether it was given
+     */
     public abstract async bool authorize (string setting_id, string message) throws Error;
 }
 
-// What the settings pack needs: the catalogue, the values, and the change.
+/** The settings catalogue, the values and the changes. */
 public interface SettingsProvider : Object {
+    /** The settings the model may look at and change. */
     public abstract SettingEntry[] entries ();
+    /** The current value of a setting. */
     public abstract async string read_value (string id) throws Error;
-    // Stores a value already validated by the entry. A privileged entry has been authorized before this is called.
+    /**
+     * Stores a value already validated by its entry. A privileged setting has been authorized before this is called.
+     */
     public abstract async void write_value (string id, string value) throws Error;
-    // Asked for a privileged setting before it is changed; null means this system has no way to authorize, so it is not changed
+    /** Asked before a privileged setting is changed; null means this system cannot authorize, so it is not changed. */
     public abstract Authorizer? authorizer { get; }
 }
 
-// settings.search, settings.read (read); settings.change (act, undoable). A setting that needs the system's authorization asks
-// for it when the person allows the card: the card says so first.
+/** Tools on system settings: settings.search and settings.read read; settings.change acts and can be undone. */
 public class SettingsPack : ToolPack {
     public override string id { get { return "settings"; } }
 

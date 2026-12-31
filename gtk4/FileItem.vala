@@ -10,6 +10,7 @@ namespace Marble {
  */
 [Flags]
 public enum FileItemState {
+    /** Nothing special */
     NONE = 0,
     /** A dot file or backup: the icon is dimmed */
     HIDDEN,
@@ -30,6 +31,7 @@ public enum FileItemState {
  * the file system itself. Emit {@link changed} when anything the item returns is different.
  */
 public interface FileItem : GLib.Object {
+    /** Something the item returns is different; views showing it read it again. */
     public signal void changed ();
 
     /** The name, with its extension */
@@ -53,6 +55,7 @@ public interface FileItem : GLib.Object {
         return {};
     }
 
+    /** How the item is to be drawn and behave; {@link Marble.FileItemState.NONE} unless overridden. */
     public virtual FileItemState get_state () {
         return FileItemState.NONE;
     }

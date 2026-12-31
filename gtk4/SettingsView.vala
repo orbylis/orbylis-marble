@@ -1,6 +1,7 @@
 // A window of settings pages: tabs in the header bar, search over the preference rows, subpages and toasts.
 namespace Marble {
 
+/** The content of a settings window: tabs in the header bar, search over the preference rows, subpages and toasts. */
 public class SettingsView : Adw.Bin, Gtk.Buildable {
     // One preference row the search can offer
     private class Result : Adw.ActionRow {
@@ -52,6 +53,7 @@ public class SettingsView : Adw.Bin, Gtk.Buildable {
         }
     }
 
+    /** Creates a view with navigation of its own, for a window. */
     public SettingsView () {
         Object ();
     }
@@ -61,6 +63,7 @@ public class SettingsView : Adw.Bin, Gtk.Buildable {
         Object (embedded: true, clamped: clamped);
     }
 
+    /** The name of the page being shown. */
     public string? visible_page_name {
         get { return pages.visible_child_name; }
         set { pages.visible_child_name = value; }
@@ -186,10 +189,22 @@ public class SettingsView : Adw.Bin, Gtk.Buildable {
         pages.notify["visible-child"].connect (on_page_changed);
     }
 
+    /**
+     * Adds a page and its tab.
+     *
+     * @param page the page
+     * @param name the page's name, as in {@link Marble.SettingsView.visible_page_name}
+     * @param page_title the tab's text
+     */
     public void add_page (Gtk.Widget page, string name, string page_title) {
         pages.add_titled (page, name, page_title);
     }
 
+    /**
+     * Removes a page, closing any search.
+     *
+     * @param page the page
+     */
     public void remove_page (Gtk.Widget page) {
         clear_results ();
         search_bar.search_mode_enabled = false;
@@ -206,6 +221,11 @@ public class SettingsView : Adw.Bin, Gtk.Buildable {
         }
     }
 
+    /**
+     * Shows a subpage over the pages, on the outer navigation view when embedded.
+     *
+     * @param page the subpage
+     */
     public void push_subpage (Adw.NavigationPage page) {
         var view = navigation_view ();
         if (view != null) {
@@ -213,6 +233,7 @@ public class SettingsView : Adw.Bin, Gtk.Buildable {
         }
     }
 
+    /** Goes back from the subpage being shown. */
     public void pop_subpage () {
         var view = navigation_view ();
         if (view != null) {

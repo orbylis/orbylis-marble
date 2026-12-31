@@ -34,8 +34,11 @@ private interface ContractorService : Object {
 public class ContractorEntry : Object {
     /** What {@link Contractor.execute} takes; empty for a submenu */
     public string id { get; construct; }
+    /** The label of the menu line. */
     public string name { get; construct; }
+    /** A longer description of the action. */
     public string description { get; construct; }
+    /** The name of the action's icon. */
     public string icon { get; construct; }
     /** The entries of a submenu, or null for an action */
     public GenericArray<ContractorEntry>? children { get; construct; }

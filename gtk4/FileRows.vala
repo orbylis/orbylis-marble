@@ -24,6 +24,7 @@ public abstract class FileRows : Gtk.Widget, FileView {
     private const int DEFAULT_LEVEL = 2;
     private const int SPRING_MS = 600;
 
+    /** The rows' items and which are selected. */
     public Gtk.SelectionModel model { get; private set; }
 
     internal Gtk.ScrolledWindow scrolled;
@@ -488,6 +489,12 @@ public abstract class FileRows : Gtk.Widget, FileView {
         }
     }
 
+    /**
+     * The name cell of a row.
+     *
+     * @param position the row's position in the model
+     * @return the cell, or null when the row has none at present
+     */
     public FileCell? get_cell (uint position) {
         for (uint i = 0; i < cells.length; i++) {
             if (list_items[cells[i]].position == position) {
@@ -551,6 +558,7 @@ public abstract class FileRows : Gtk.Widget, FileView {
 
     // The surface every view has
 
+    /** The positions of the selected rows in the model. */
     public uint[] get_selected () {
         var bitset = model.get_selection ();
         var result = new uint[(uint) bitset.get_size ()];
@@ -571,6 +579,12 @@ public abstract class FileRows : Gtk.Widget, FileView {
         return items;
     }
 
+    /**
+     * Selects a row and puts the keyboard there. Does nothing past the end of the model.
+     *
+     * @param position the row's position in the model
+     * @param only whether the rest of the selection is taken away
+     */
     public void select (uint position, bool only = true) {
         if (position >= model.get_n_items ()) {
             return;
@@ -601,6 +615,11 @@ public abstract class FileRows : Gtk.Widget, FileView {
         model.unselect_all ();
     }
 
+    /**
+     * Scrolls to a row. Does nothing past the end of the model.
+     *
+     * @param position the row's position in the model
+     */
     public void reveal (uint position) {
         if (position < model.get_n_items ()) {
             scroll_to (position);
@@ -627,6 +646,12 @@ public abstract class FileRows : Gtk.Widget, FileView {
         }
     }
 
+    /**
+     * Selects a row and renames its item in place. Does nothing when the view is not renamable or the row has no cell
+     * at present.
+     *
+     * @param position the row's position in the model
+     */
     public void start_rename (uint position) {
         var cell = get_cell (position);
         if (cell == null || cell.placeholder || !renamable) {
@@ -704,6 +729,14 @@ public abstract class FileRows : Gtk.Widget, FileView {
         return position < model.get_n_items () ? position : -1;
     }
 
+    /**
+     * Tells what is at a point of the view.
+     *
+     * @param x the point, in the view's coordinates
+     * @param y the point, in the view's coordinates
+     * @param position the row there, or -1 for blank space
+     * @return the part of the row at the point
+     */
     public FileHit hit_test (double x, double y, out int position) {
         position = position_at (y);
         if (position < 0) {

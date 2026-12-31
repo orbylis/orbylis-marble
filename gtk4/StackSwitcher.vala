@@ -1,6 +1,10 @@
 // The tabs of a settings window: a Gtk.StackSwitcher in the stylesheet's own buttons, the selected one in the accent colour.
 namespace Marble {
 
+/**
+ * The look of a settings window's tabs: a Gtk.StackSwitcher in the stylesheet's own buttons, with the selected one in
+ * the accent colour.
+ */
 public class StackSwitcher : Object {
     private static bool styled = false;
 

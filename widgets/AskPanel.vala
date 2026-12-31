@@ -47,50 +47,92 @@ internal class PanelProvider : Object, ContextProvider, AskUserProvider {
     }
 }
 
-// The "Ask" panel every Orbylis app uses for AI help: a question box, the answer as it arrives, and cards for what the model
-// wants to do. The model never changes anything itself, and neither does the app on its behalf: everything goes through the
-// tools the app registered with Marble (ToolRegistry), whose policy decides what runs; a suggestion's Accept button is the
-// button of a Draft tool's card, and runs that tool's apply step. There is no signal for "the answer was taken".
-//
-// What the model sees is only the question and the text the app puts in context_text, which the app sets from the
-// selection or the part the person chose to share. It is sent when the person clicks Ask, never earlier.
+/**
+ * The Ask panel an Orbylis app uses for AI help: a question box, the answer as it arrives, and cards for what the model
+ * wants to do.
+ *
+ * Neither the model nor the panel changes anything itself: every change goes through the tools the app registered in a
+ * {@link Marble.ToolRegistry}, whose policy decides what runs. A suggestion's Accept button is the button of a Draft
+ * tool's card and runs that tool's apply step.
+ *
+ * The model sees only the question and the text the app puts in {@link Marble.AskPanel.context_text}, and nothing is
+ * sent until the person asks. The panel hides itself while AI is turned off.
+ */
 public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
-    // Gives the app a moment to read the context (the selection) when the person clicks Ask, so nothing is read early.
+    /**
+     * Hands the panel the text a question is about.
+     *
+     * @param text the context, or an empty string when there is none
+     */
     public delegate void ContextDone (string text);
+    /**
+     * Reads the context at the moment a question is asked, so that nothing is read earlier.
+     *
+     * @param done to be called once with the text
+     */
     public delegate void ContextFunc (ContextDone done);
 
-    // How the model should behave in this app ("You rewrite text. Reply with the new text only.")
+    /** How the model should behave in this app, for example "You rewrite text. Reply with the new text only." */
     public string system_prompt { get; set; default = ""; }
-    // The text the question is about (for example the selection). Empty when there is none.
+    /** The text the question is about, for example the selection. Empty when there is none. */
     public string context_text { get; set; default = ""; }
-    // DEPRECATED, kept working until every app is migrated to tools (use_tools): the label of the button that takes the
-    // suggestion ("Replace", "Insert", ...) in the old suggest-and-accept flow, which runs only when no tools are registered.
+    /**
+     * The label of the button that takes a suggestion ("Replace", "Insert") when no tools are registered; "Use This"
+     * when empty.
+     *
+     * Deprecated: apps should register tools with {@link Marble.AskPanel.use_tools}.
+     */
     public string accept_label { get; set; default = ""; }
-    // Set when context_text is outside text (a message, a web page): a turn that read it gets no standing permissions and
-    // nothing in it vouches for an address. Left null for text the person wrote or selected.
+    /**
+     * Set when {@link Marble.AskPanel.context_text} is outside text, such as a message or a web page: a turn that read
+     * it gets no standing permissions and nothing in it vouches for an address. Null for text the person wrote or
+     * selected.
+     */
     public string? context_source { get; set; default = null; }
-    // The addresses and names the app knows are in view with that text (a message's sender and recipients)
+    /**
+     * The addresses and names the app knows are in view with the context text, such as a message's sender and
+     * recipients.
+     */
     public string[] context_known { get; set; default = {}; }
-    // Shown in the question box when it is empty
+    /** Shown in the question box while it is empty; "Ask…" when not set. */
     public string hint { get; set; default = ""; }
-    // When set, it supplies context_text at the moment of each question
+    /** When set, it supplies {@link Marble.AskPanel.context_text} at the moment of each question. */
     public ContextFunc? context_func { get; set; default = null; }
-    // The panel only answers questions: its words are never turned into a draft, whatever the app set in draft_tool
+    /**
+     * The panel only answers questions: its words are never turned into a draft, whatever {@link
+     * Marble.AskPanel.draft_tool} says.
+     */
     public bool read_only { get; set; default = false; }
-    // The app's tools, and the Draft tool an answer in words becomes a suggestion for (for example document.replace_selection
-    // with the argument "text"): used when the model answers in words only, so every model ends in the same Accept card.
+    /** What runs the app's tools for this panel; null until {@link Marble.AskPanel.use_tools} is called. */
     public ToolRunner? tools { get; private set; default = null; }
+    /**
+     * The Draft tool that an answer given only in words becomes a suggestion for, for example
+     * document.replace_selection, so that every model ends in the same Accept card. Null for none.
+     */
     public string? draft_tool { get; set; default = null; }
+    /** The argument of {@link Marble.AskPanel.draft_tool} that takes the answer's text. */
     public string draft_arg { get; set; default = "text"; }
-    // True while a question is being asked about a selection (needs_context, unless the quick ask said otherwise).
-    // An app's context_func reads it to decide what to hand over: the selection, or something wider.
+    /**
+     * Whether the question being asked is about a selection. An app's {@link Marble.AskPanel.context_func} reads it to
+     * decide what to hand over: the selection, or something wider.
+     */
     public bool needs_selection { get; private set; default = false; }
-    // The panel is about a selection: with none, it says so instead of asking
+    /** The panel is about a selection: with none, it says so instead of asking. */
     public bool needs_context { get; set; default = false; }
-    // Said when needs_context is set and there is nothing selected
+    /** Said when a question needs a selection and there is none; "Select something first." when empty. */
     public string no_context_message { get; set; default = ""; }
 
-    // Gives the panel the app's tools. The app id names the app in the person's tool settings and in Activity.
+    /**
+     * Gives the panel the app's tools.
+     *
+     * The panel also answers for the core permissions the app has no provider for: reading the context text and the
+     * selection, and the clarifying question the model may ask.
+     *
+     * @param registry the app's tools
+     * @param app_id names the app in the person's tool settings and in Activity
+     * @param draft_tool sets {@link Marble.AskPanel.draft_tool}
+     * @param draft_arg sets {@link Marble.AskPanel.draft_arg}
+     */
     public void use_tools (ToolRegistry registry, string app_id, string? draft_tool = null, string draft_arg = "text") {
         tools = new ToolRunner (client, registry, app_id);
         this.draft_tool = draft_tool;
@@ -144,11 +186,13 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
         }
     }
 
-    // The app's ID, which the person's model choices are kept under. It defaults to the application's own.
+    /** The app's ID, under which the person's model choices are kept. Defaults to the application's own. */
     public string app_id { get; set; default = ""; }
 
-    // Set while what is asked about is private (a private browser window, encrypted mail): the service then refuses every
-    // model outside this computer, whatever the person agreed to.
+    /**
+     * Set while what is asked about is private, such as a private browser window or encrypted mail: the model service
+     * then refuses every model outside this computer, whatever the person agreed to.
+     */
     public bool private_content {
         get { return client.private_content; }
         set { client.private_content = value; }
@@ -279,13 +323,24 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
     private bool service_missing = false;
     private bool applies = true;
     private string? system_override = null;
-    // DEPRECATED (see accept_label): the person took the suggestion / turned it down. With use_tools () neither is emitted: the
-    // tools' cards decide, and the app has no code that acts on an answer.
+    /**
+     * The person took the suggestion. Emitted only when no tools are registered.
+     *
+     * Deprecated: with {@link Marble.AskPanel.use_tools} the tools' cards decide.
+     *
+     * @param text the answer, without a surrounding code fence
+     */
     public signal void accepted (string text);
+    /**
+     * The person dismissed the suggestion. Emitted only when no tools are registered.
+     *
+     * Deprecated: with {@link Marble.AskPanel.use_tools} the tools' cards decide.
+     */
     public signal void rejected ();
 
     private bool? needs_override = null;
 
+    /** Creates a panel with no tools and no context. */
     public AskPanel () {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 8);
         build ();
@@ -300,20 +355,32 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
         refresh_when_available ();
     }
 
-    // One-click questions under the box, such as "Shorten" or "Fix grammar". Each label is also the question asked.
+    /**
+     * Replaces the one-click questions under the box, such as "Shorten" or "Fix grammar".
+     *
+     * @param labels each is both the button's label and the question asked
+     */
     public void set_quick_asks (string[] labels) {
         clear_quick_asks ();
         foreach (var label in labels) add_quick_ask (label, label);
     }
 
+    /** Removes all the one-click questions. */
     public void clear_quick_asks () {
         remove_chips (quick);
         quick.visible = false;
     }
 
-    // One quick question. With applies false the answer is only for reading (an explanation): the panel shows no
-    // accept button for it. A different system prompt can go with it.
-    // With needs false the question works without a selection (writing something new).
+    /**
+     * Adds a one-click question.
+     *
+     * @param label the button's text
+     * @param question what is asked
+     * @param applies false when the answer is only for reading, such as an explanation: it is not offered for accepting
+     * or drafted
+     * @param system a system prompt to use instead of {@link Marble.AskPanel.system_prompt}
+     * @param needs whether the question needs a selection; null follows {@link Marble.AskPanel.needs_context}
+     */
     public void add_quick_ask (string label, string question, bool applies = true, string? system = null, bool? needs = null) {
         var b = new QuickAsk (label) { question = question, applies = applies, system = system, needs = needs };
         css (b, "marble-chip");
@@ -328,7 +395,15 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
         ask (b.question, b.applies, b.system, b.needs);
     }
 
-    // Asks about the current context_text. Apps can call this from a menu item with a ready question.
+    /**
+     * Asks a question about the current context, as when the app offers a ready question in a menu. Does nothing while
+     * an answer is still coming.
+     *
+     * @param question what is asked
+     * @param applies false when the answer is only for reading
+     * @param system a system prompt to use instead of {@link Marble.AskPanel.system_prompt}
+     * @param needs whether the question needs a selection; null follows {@link Marble.AskPanel.needs_context}
+     */
     public void ask (string question, bool applies = true, string? system = null, bool? needs = null) {
         entry.text = question;
         this.applies = applies;
@@ -337,12 +412,17 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
         run.begin (question);
     }
 
-    // Tells the person something about the suggestion (for example that it was not taken because the text changed)
+    /**
+     * Tells the person something about the suggestion, for example that it was not taken because the text changed.
+     *
+     * @param text the message
+     */
     public void notice (string text) {
         status.label = text;
         status.visible = true;
     }
 
+    /** Removes the answer, the status line and the tool cards. */
     public void clear () {
         answer.buffer.text = "";
         answer_box.visible = false;
@@ -569,6 +649,12 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
         return strip_fence (answer.buffer.get_text (start, end, false));
     }
 
+    /**
+     * Removes the code fence around a model's answer, with its language line, and the surrounding white space.
+     *
+     * @param text the answer
+     * @return the text inside the fence, or the trimmed text when there is no fence
+     */
     public static string strip_fence (string text) {
         var t = text.strip ();
         if (t.has_prefix ("```") && t.has_suffix ("```") && t.length > 6) {
@@ -640,11 +726,12 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
         }
     }
 
-    // Opens the list of models, and the list itself (for tests that look at it)
+    /** Opens the list of models. */
     public void show_model_list () {
         picker.open ();
     }
 
+    /** The popover that lists the models. */
     public Gtk.Popover model_popover {
         get { return picker.list_popover; }
     }

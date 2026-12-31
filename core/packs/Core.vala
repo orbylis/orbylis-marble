@@ -5,27 +5,29 @@
 
 namespace Marble {
 
-// What every app gives the core pack: the text the person is pointing at. The read adapters live in the shared widget libraries
-// (Craft UI glue, the WebKit wrapper, the ghostty-gtk wrapper), not in apps.
+/** What an app gives the core pack: the text the person is pointing at. */
 public interface ContextProvider : Object {
-    // The current document, page, message or output, as much as the model may see
+    /** The current document, page, message or output, as much as the model may see. */
     public abstract async string read_context () throws Error;
-    // What is selected, or "" when nothing is
+    /** The selected text, or empty when nothing is selected. */
     public abstract async string read_selection () throws Error;
 }
 
-// Asks the person a question and waits for the answer (the Ask panel provides it)
+/** Asks the person a question and waits for the answer. */
 public interface AskUserProvider : Object {
+    /** Asks a question and returns the answer. */
     public abstract async string ask_user (string question, Cancellable? cancel) throws Error;
 }
 
-// What undo_last needs: the runner of the turn, which knows the model's last action
+/** Knows the model's last action, so it can be taken back. */
 public interface HistoryProvider : Object {
+    /** The title of the last action that can be undone, or null. */
     public abstract string? last_action_title ();
+    /** Takes back the last action. */
     public abstract async void undo_last_action () throws Error;
 }
 
-// context.read, selection.read, ask_user, undo_last: every app registers this pack
+/** The tools every app registers: context.read, selection.read, ask_user and undo_last. */
 public class CorePack : ToolPack {
     public override string id { get { return "core"; } }
 

@@ -5,28 +5,45 @@
 
 namespace Marble {
 
-// What a Craft app (Quill, Cellmere, Lectern) gives the document pack, through the Craft UI glue: the open document. Every
-// change goes through the document's own undo stack.
+/** The open document, as an app gives it to the document pack. Changes go through the document's own undo stack. */
 public interface DocumentProvider : Object {
+    /** The outline of the document: its headings, sheets or slides. */
     public abstract async string outline () throws Error;
-    // Matches of the text, each with where it is
+    /** The matches of a text, each with where it is. */
     public abstract async string find (string query) throws Error;
-    // False when the selection is gone or changed since the suggestion was made (the card says so)
+    /**
+     * Replaces the selection.
+     *
+     * @return false when the selection is gone or has changed since the suggestion was made
+     */
     public abstract async bool replace_selection (string text) throws Error;
+    /**
+     * Inserts text.
+     *
+     * @param where "cursor", "start" or "end"
+     */
     public abstract async void insert (string text, string where) throws Error;
+    /** Replaces the characters from start to end with new text. */
     public abstract async void edit_range (int start, int end, string text) throws Error;
+    /** Applies a named style to the selection. */
     public abstract async void apply_style (string style) throws Error;
-    // Engine commands that a tools.json manifest declares (set a cell formula, set slide notes, ...). The arguments are JSON text.
+    /**
+     * Runs an engine command declared in a tools.json manifest.
+     *
+     * @param arguments the arguments as JSON text
+     */
     public abstract async string run_command (string command, string arguments) throws Error;
-    // Takes back the last change through the document's undo stack
+    /** Takes back the last change through the document's undo stack. */
     public abstract async void undo () throws Error;
 }
 
-// document.outline, document.find (read); document.replace_selection, document.insert, document.edit_range (draft);
-// document.apply_style (act, undoable). Engine-specific commands come from the engine's tools.json (ToolManifest).
+/**
+ * Tools on the open document: document.outline and document.find read; document.replace_selection, document.insert and
+ * document.edit_range suggest changes; document.apply_style acts.
+ */
 public class DocumentPack : ToolPack {
     public override string id { get { return "document"; } }
-    // Tools this app's document cannot do (Quill has no offsets to edit by): they are left out, not registered to fail
+    /** Names of tools this app's document cannot do; they are not registered. */
     public string[] exclude { get; set; default = {}; }
 
     private bool wanted (string name) {
@@ -149,25 +166,32 @@ class DocumentTool : Tool {
     }
 }
 
-// A tool an engine declares in its tools.json: the command to run, the arguments, tier, permissions and whether the document's
-// undo takes it back. The engines publish these (wordcraft, gridcraft, deckcraft), so a new capability is an engine command and a
-// manifest entry, and every Craft app has it.
-//
-//     {"tools": [{"name": "sheet.set_formula", "description": "...", "schema": {"type":"object",...}, "tier": "draft",
-//                 "permissions": ["document.write"], "command": "set_formula", "check": "check_formula", "preview": "formula",
-//                 "accept_label": "Put In Cell"}]}
-//
-// For a draft, "preview" names the argument shown on the card; accepting runs the command. For an act, running it is the
-// action and undo is the document's. A read returns the command's output.
+/**
+ * A tool an engine declares in its tools.json: the command to run, the arguments, tier, permissions and whether the
+ * document's undo takes it back.
+ * {{{
+ * {"tools": [{"name": "sheet.set_formula", "description": "...", "schema": {"type": "object"}, "tier": "draft",
+ *             "permissions": ["document.write"], "command": "set_formula", "check": "check_formula",
+ *             "preview": "formula", "accept_label": "Put In Cell"}]}
+ * }}}
+ *
+ * For a draft, "preview" names the argument shown on the card, and accepting runs the command. For an act, running the
+ * command is the action and undo is the document's. A read returns the command's output.
+ */
 public class ManifestTool : Tool {
+    /** The engine command the tool runs. */
     public string command { get; construct; }
+    /** The argument shown on a draft's card; empty to show all of them. */
     public string preview_arg { get; construct; }
-    // A draft may name a command that checks the arguments before the card is shown (it throws when they are no good), so a
-    // prose answer where a formula was wanted never becomes a card
+    /**
+     * A command that checks a draft's arguments before the card is shown, throwing when they are no good; empty for
+     * none.
+     */
     public string check_command { get; set; default = ""; }
     private bool can_undo;
     public override bool undoable { get { return can_undo; } }
 
+    /** Makes a tool that runs an engine command through the {@link Marble.DocumentProvider}. */
     public ManifestTool (string name, string description, string schema, ToolTier tier, string[] permissions, string command,
                          string preview_arg, bool can_undo) {
         Object (name: name, description: description, schema: schema, tier: tier, permissions: permissions, command: command,
@@ -208,14 +232,17 @@ public class ManifestTool : Tool {
         return description;
     }
 
-    // Registers the tools of a tools.json file
+    /** Registers the tools of a tools.json file. */
     public static void register_file (ToolRegistry registry, string path) throws Error {
         string text;
         FileUtils.get_contents (path, out text);
         register_manifest (registry, text);
     }
 
-    // Registers every tool of a manifest. A manifest that declares something the platform refuses fails as a whole.
+    /**
+     * Registers every tool of a manifest given as JSON text. A declaration that is refused stops the registration with
+     * an error.
+     */
     public static void register_manifest (ToolRegistry registry, string manifest_json) throws Error {
         var parser = new Json.Parser ();
         parser.load_from_data (manifest_json);

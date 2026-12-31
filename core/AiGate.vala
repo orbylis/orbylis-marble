@@ -5,25 +5,27 @@
 
 namespace Marble {
 
-// Whether an app should show its AI features at all. The setting is global and per user (org.orbylis.ai, key
-// "enabled", changed in AI Settings; Family turns it off for a child account). When AI is off, `available` is false and
-// the app leaves its AI buttons, menu items and panes out of sight: nothing says they exist. It starts false, so nothing
-// flashes up before the answer is known.
-//
-// A supervised account has a second lock the account cannot change: Family writes what a parent allows to a root-owned
-// file, /var/lib/orbylis-family-ai/<uid> (one feature per line). When the file exists and does not list "ask", AI is off
-// here whatever the setting says. The model service applies the same rule.
-//
-// A native app reads the setting directly and follows a change at once. A Flatpak has no such schema, so it asks the model
-// service (over the socket it already uses) and re-asks when the window gets focus (call refresh ()) and every 30 s.
-//
-//     AiGate.get_default ().bind_property ("available", ask_button, "visible", BindingFlags.SYNC_CREATE);
+/**
+ * Whether an app should show its AI features at all.
+ *
+ * The setting is global and per user (org.orbylis.ai, key "enabled", changed in AI Settings). When AI is off, {@link
+ * Marble.AiGate.available} is false and the app keeps its AI buttons, menu items and panes out of sight.
+ *
+ * A parent can also lock AI off for a supervised account through a root-owned policy file, which wins over the setting.
+ *
+ * A native app reads the setting and follows a change at once. A sandboxed app asks the model service instead, and asks
+ * again every 30 seconds; call {@link Marble.AiGate.refresh} when a window gets focus.
+ * {{{
+ * AiGate.get_default ().bind_property ("available", ask_button, "visible", BindingFlags.SYNC_CREATE);
+ * }}}
+ */
 public class AiGate : Object {
+    /** Whether AI features should be shown. False until the answer is known. */
     public bool available { get; private set; default = false; }
 
     private static AiGate? instance = null;
 
-    // One gate for the whole app
+    /** The one gate shared by the whole app. */
     public static unowned AiGate get_default () {
         if (instance == null) {
             instance = new AiGate ();
@@ -36,6 +38,11 @@ public class AiGate : Object {
     private uint poll = 0;
     private bool checking = false;
 
+    /**
+     * Makes a gate and checks it for the first time.
+     *
+     * @param client a client to ask instead of reading the system's setting
+     */
     public AiGate (ModelsClient? client = null) {
         this.client = client ?? new ModelsClient ();
         var source = SettingsSchemaSource.get_default ();
@@ -52,7 +59,7 @@ public class AiGate : Object {
         });
     }
 
-    // Whether a parent has left chat and Ask on for this account (true when no parent restricts it)
+    /** Whether a parent has left chat and Ask on for this account. True when no parent restricts it. */
     public static bool parent_allows_ask () {
         var dir = Environment.get_variable ("ORBYLIS_AI_POLICY_DIR") ?? "/var/lib/orbylis-family-ai";
         string text;
@@ -73,6 +80,7 @@ public class AiGate : Object {
         if (poll != 0) Source.remove (poll);
     }
 
+    /** Checks again whether AI is on. */
     public void refresh () {
         if (settings != null) {
             available = settings.get_boolean ("enabled") && parent_allows_ask ();

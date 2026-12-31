@@ -139,11 +139,11 @@ public class SourceList : Gtk.Box {
         public string? tooltip { get; set; default = null; }
 
         /**
-         * Markup to be used instead of {@link Marble.SourceList.ExpandableItem.name}
+         * Markup to be used instead of {@link Marble.SourceList.Item.name}
          * This would mean that &, <, etc have to be escaped in the text, but basic formatting
          * can be done on the item with HTML style tags.
          *
-         * Note: Only the {@link Marble.SourceList.ExpandableItem.name} property
+         * Note: Only the {@link Marble.SourceList.Item.name} property
          * is modified for editable items. So this property will be need to updated and
          * reformatted with editable items.
          *
@@ -346,6 +346,7 @@ public class SourceList : Gtk.Box {
          */
         public bool collapsible { get; set; default = true; }
 
+        private bool _expanded = false;
         /**
          * Whether the item is expanded or not.
          *
@@ -366,7 +367,6 @@ public class SourceList : Gtk.Box {
          * @see Marble.SourceList.is_item_expanded
          * @since 0.2
          */
-        private bool _expanded = false;
         public bool expanded {
             get { return _expanded || !collapsible; } // if not collapsible, always return true
             set {
@@ -1195,6 +1195,11 @@ public class SourceList : Gtk.Box {
 
     private static bool stylesheet_added = false;
 
+    /**
+     * The selection changed.
+     *
+     * @param item the selected item, or null for none
+     */
     public virtual signal void item_selected (Item? item) { }
 
     /**
@@ -1258,9 +1263,16 @@ public class SourceList : Gtk.Box {
     private DropSpot spot;
     private Gtk.Box? footer = null;
 
+    /**
+     * Decides whether an item is shown.
+     *
+     * @param item the item
+     * @return true to show it
+     */
     public delegate bool VisibleFunc (Item item);
 
     private ExpandableItem _root;
+    /** The invisible item whose children are the top level of the list. Setting it clears the selection. */
     public new ExpandableItem root {
         get { return _root; }
         set {
@@ -1282,6 +1294,7 @@ public class SourceList : Gtk.Box {
     public bool select_on_secondary_click { get; set; default = true; }
 
     private Item? _selected = null;
+    /** The selected item, or null for none. */
     public Item? selected {
         get { return _selected; }
         set {
@@ -1307,6 +1320,7 @@ public class SourceList : Gtk.Box {
     public bool expand_on_select { get; set; default = true; }
 
     private Pango.EllipsizeMode _ellipsize_mode = Pango.EllipsizeMode.END;
+    /** Where names too long for their row are cut; at the end by default. */
     public Pango.EllipsizeMode ellipsize_mode {
         get { return _ellipsize_mode; }
         set {
@@ -1317,11 +1331,13 @@ public class SourceList : Gtk.Box {
         }
     }
 
+    /** Whether a name is being edited. */
     public bool editing {
         get { return edited != null; }
     }
 
     private bool single_click = false;
+    /** Whether one click activates an item. No effect while {@link Marble.SourceList.places_style} is on. */
     public bool activate_on_single_click {
         set {
             single_click = value;
@@ -1342,6 +1358,11 @@ public class SourceList : Gtk.Box {
     private Item? edited = null;
     private Item? pending_edit = null;
 
+    /**
+     * Creates a list.
+     *
+     * @param root the item whose children are shown
+     */
     public SourceList (ExpandableItem root = new ExpandableItem ()) {
         this.root = root;
     }
@@ -2091,6 +2112,11 @@ public class SourceList : Gtk.Box {
 
     // Public API
 
+    /**
+     * Whether an item is somewhere under the root. The root itself is not.
+     *
+     * @param item the item
+     */
     public bool has_item (Item item) {
         if (item == _root) {
             return false;
@@ -2108,6 +2134,12 @@ public class SourceList : Gtk.Box {
         return false;
     }
 
+    /**
+     * Sets which items are shown.
+     *
+     * @param visible_func decides for each item; null shows all
+     * @param refilter whether to apply it now
+     */
     public void set_filter_func (VisibleFunc? visible_func, bool refilter) {
         filter_func = visible_func;
         if (refilter) {
@@ -2115,17 +2147,29 @@ public class SourceList : Gtk.Box {
         }
     }
 
+    /** Applies the filter function again, after what it decides by has changed. */
     public void refilter () {
         mark_dirty ();
         flush ();
     }
 
+    /**
+     * Whether an item is actually shown expanded: it can hold children, is set to expanded and is itself in the list.
+     *
+     * @param item an item of this list
+     */
     public bool is_item_expanded (Item item) requires (has_item (item)) {
         flush ();
         var expandable = item as ExpandableItem;
         return expandable != null && expandable.expanded && index_of (item) >= 0;
     }
 
+    /**
+     * Starts editing an item's name, ending any other edit.
+     *
+     * @param item an editable and selectable item of this list
+     * @return false when it is already being edited or is not displayed
+     */
     public bool start_editing_item (Item item) requires (has_item (item)) requires (item.editable)
     requires (item.selectable) {
         flush ();
@@ -2152,6 +2196,7 @@ public class SourceList : Gtk.Box {
         return true;
     }
 
+    /** Ends editing without keeping what was typed. */
     public void stop_editing () {
         if (edited == null) {
             return;
@@ -2166,6 +2211,15 @@ public class SourceList : Gtk.Box {
         edited = null;
     }
 
+    /**
+     * Scrolls to an item.
+     *
+     * @param item an item of this list
+     * @param expand_parents whether to expand the items around it first
+     * @param use_align currently has no effect
+     * @param row_align currently has no effect
+     * @return false when the item is not displayed
+     */
     public bool scroll_to_item (
         Item item,
         bool expand_parents = true,
@@ -2186,6 +2240,12 @@ public class SourceList : Gtk.Box {
         return true;
     }
 
+    /**
+     * The visible sibling before an item.
+     *
+     * @param reference an item of this list
+     * @return the sibling, or null
+     */
     public Item? get_previous_item (Item reference) requires (has_item (reference)) {
         flush ();
         var siblings = visible_children (reference.parent, depth_of (reference));
@@ -2193,6 +2253,12 @@ public class SourceList : Gtk.Box {
         return index > 0 ? siblings[index - 1] : null;
     }
 
+    /**
+     * The visible sibling after an item.
+     *
+     * @param reference an item of this list
+     * @return the sibling, or null
+     */
     public Item? get_next_item (Item reference) requires (has_item (reference)) {
         flush ();
         var siblings = visible_children (reference.parent, depth_of (reference));
@@ -2200,14 +2266,31 @@ public class SourceList : Gtk.Box {
         return index >= 0 && index < siblings.size - 1 ? siblings[index + 1] : null;
     }
 
+    /**
+     * The first visible child of an item.
+     *
+     * @param parent the item
+     * @return the child, or null
+     */
     public new Item? get_first_child (ExpandableItem parent) {
         return get_nth_child (parent, 0);
     }
 
+    /**
+     * The last visible child of an item.
+     *
+     * @param parent the item
+     * @return the child, or null
+     */
     public new Item? get_last_child (ExpandableItem parent) {
         return get_nth_child (parent, (int) get_n_visible_children (parent) - 1);
     }
 
+    /**
+     * How many of an item's children are visible.
+     *
+     * @param parent the item
+     */
     public uint get_n_visible_children (ExpandableItem parent) {
         flush ();
         return visible_children (parent, parent == _root ? 0 : depth_of (parent) + 1).size;
@@ -2242,6 +2325,7 @@ public class SourceList : Gtk.Box {
         }
     }
 
+    /** Gives the list the keyboard focus. */
     public new void grab_focus () {
         list_view.grab_focus ();
     }

@@ -10,8 +10,11 @@ namespace Marble {
      * followed: `notify["name"]` fires when the person switches.
      */
     public class DesktopTheme : Object {
+        /** The value of {@link Marble.DesktopTheme.name} for the Watson theme. */
         public const string WATSON = "watson";
+        /** The value of {@link Marble.DesktopTheme.name} for the Stained Glass theme. */
         public const string STAINED_GLASS = "stained-glass";
+        /** The value of {@link Marble.DesktopTheme.name} for the Tokyo theme. */
         public const string TOKYO = "tokyo";
 
         private const string NAMESPACE = "org.orbylis.settings-daemon.interface";
@@ -24,6 +27,7 @@ namespace Marble {
 
         private DBusProxy? portal = null;
 
+        /** The one instance shared by the whole app. */
         public static unowned DesktopTheme get_default () {
             if (instance == null) {
                 instance = new DesktopTheme ();
@@ -31,6 +35,7 @@ namespace Marble {
             return instance;
         }
 
+        /** Reads the theme from the settings portal and follows its changes. */
         public DesktopTheme () {
             try {
                 portal = new DBusProxy.for_bus_sync (

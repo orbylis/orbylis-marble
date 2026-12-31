@@ -9,29 +9,37 @@ namespace Marble {
 // wrapper, the ghostty-gtk wrapper) supply the one thing that needs the toolkit, and these classes do the rest, so every app
 // that shows a page or a terminal gives the model the same, capped text.
 
-// Where the text of the web and terminal adapters is cut. The model sees the start of a page and the end of terminal output.
+/**
+ * The most characters the web and terminal adapters give a model. The start of a page and the end of terminal output
+ * are kept.
+ */
 public const int ADAPTER_MAX_CHARS = 20000;
 
-// What Orbylis Web's WebKit wrapper supplies: runs a script in the page and gives back what it returned as text
-// (WebKit.WebView.evaluate_javascript, the result's to_string ()).
+/** Runs a script in a web page; supplied by the toolkit's web view wrapper. */
 public abstract class ScriptRunner : Object {
+    /** Runs a script in the page and returns its result as text. */
     public abstract async string run_script (string script) throws Error;
 }
 
-// page.read_text, page.read_selection and page.find_links over a ScriptRunner. It never clicks, types, navigates or submits:
-// the scripts only read.
+/**
+ * A {@link Marble.PageProvider} over a {@link Marble.ScriptRunner}. Its scripts only read: they never click, type,
+ * navigate or submit.
+ */
 public class WebPageProvider : Object, PageProvider {
+    /** What runs the scripts. */
     public ScriptRunner runner { get; construct; }
 
-    // Rendered text only (innerText leaves out scripts, styles and anything hidden)
+    /** The script that reads the page's rendered text. */
     public const string TEXT_SCRIPT = "(function(){var b=document.body;return b?String(b.innerText||''):'';})()";
+    /** The script that reads the selected text. */
     public const string SELECTION_SCRIPT = "(function(){var s=window.getSelection();return s?String(s):'';})()";
-    // "text - address" for each http or https link, once each, at most 200
+    /** The script that lists up to 200 distinct web links, one per line with their text. */
     public const string LINKS_SCRIPT = "(function(){var seen={},out=[];var as=document.querySelectorAll('a[href]');"
         + "for(var i=0;i<as.length&&out.length<200;i++){var h=as[i].href;if(!/^https?:/i.test(h)||seen[h])continue;seen[h]=1;"
         + "var t=(as[i].innerText||as[i].getAttribute('aria-label')||'').replace(/\\s+/g,' ').trim();out.push((t||h)+' - '+h);}"
         + "return out.join('\\n');})()";
 
+    /** Makes a provider over a script runner. */
     public WebPageProvider (ScriptRunner runner) {
         Object (runner: runner);
     }
@@ -49,7 +57,7 @@ public class WebPageProvider : Object, PageProvider {
         return links != "" ? TerminalText.limit (links, ADAPTER_MAX_CHARS, false) : "There are no links on this page.";
     }
 
-    // The page shows the translation where the person can see it (a sheet over the page, for example). The wrapper overrides this.
+    /** Shows a translation on the page. Fails unless a subclass implements it. */
     public virtual async void show_translation (string text) throws Error {
         throw new ToolError.FAILED ("This page cannot show a translation.");
     }
@@ -64,17 +72,23 @@ public class WebPageProvider : Object, PageProvider {
     }
 }
 
-// What the ghostty-gtk wrapper supplies: the raw text of the last command's output and of the selection
+/** The raw text of a terminal; supplied by the toolkit's terminal wrapper. */
 public abstract class TerminalSource : Object {
+    /** The output of the last command. */
     public abstract async string last_output () throws Error;
+    /** The selected text. */
     public abstract async string selection () throws Error;
 }
 
-// terminal.read_last_output and terminal.read_selection over a TerminalSource: terminal control codes removed, the end of long
-// output kept (that is where the error is).
+/**
+ * A {@link Marble.TerminalProvider} over a {@link Marble.TerminalSource}: control codes are removed and the end of long
+ * output is kept.
+ */
 public class CleanTerminalProvider : Object, TerminalProvider {
+    /** Where the text comes from. */
     public TerminalSource source { get; construct; }
 
+    /** Makes a provider over a terminal source. */
     public CleanTerminalProvider (TerminalSource source) {
         Object (source: source);
     }
@@ -88,9 +102,12 @@ public class CleanTerminalProvider : Object, TerminalProvider {
     }
 }
 
+/** Helpers for text given to a model. */
 public class TerminalText : Object {
-    // Takes out escape sequences (colors, cursor moves, window titles) and control characters, keeps tabs and new lines, and
-    // lets a carriage return overwrite its line the way a terminal does (progress bars)
+    /**
+     * Removes escape sequences and control characters, keeps tabs and newlines, and lets a carriage return overwrite
+     * its line as a terminal does.
+     */
     public static string clean (string raw) {
         var out_text = new StringBuilder ();
         var line = new StringBuilder ();
@@ -139,7 +156,11 @@ public class TerminalText : Object {
         return out_text.str.make_valid ().strip ();
     }
 
-    // At most max characters, cut at the start (keep_end) or at the end, with a note where it was cut
+    /**
+     * Cuts text to at most max characters, with a note where it was cut.
+     *
+     * @param keep_end true to keep the end of the text, false to keep the start
+     */
     public static string limit (string text, int max, bool keep_end) {
         if (text.char_count () <= max) return text;
         if (keep_end) {

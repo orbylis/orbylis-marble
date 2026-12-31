@@ -5,33 +5,49 @@
 
 namespace Marble {
 
-// What the files pack needs: the person's files inside the folders the app was given. Every path is absolute and has already been
-// checked against the granted folders by the pack; a provider checks again where the file system can say more (links).
+/**
+ * The person's files inside the folders the app was given.
+ *
+ * Paths are absolute and have been checked against the granted folders by the pack; a provider checks again for what
+ * only the file system knows, such as links.
+ */
 public interface FilesProvider : Object {
-    // One line for each file or folder, folders first
+    /** A line for each file or folder in a folder, folders first. */
     public abstract async string list (string folder) throws Error;
-    // The text of a text file (cut at max_chars); a file that is not text is an error
+    /** The text of a text file, cut at max_chars. A file that is not text is an error. */
     public abstract async string read (string path, int max_chars) throws Error;
-    // Gives the file another name in the same folder; returns the new path
+    /**
+     * Gives a file another name in the same folder.
+     *
+     * @return the new path
+     */
     public abstract async string rename (string path, string new_name) throws Error;
-    // Moves the file into a folder; returns the new path. Nothing is replaced.
+    /**
+     * Moves a file into a folder. Nothing is replaced.
+     *
+     * @return the new path
+     */
     public abstract async string move (string path, string folder) throws Error;
-    // Puts the file in the trash (never deletes it)
+    /** Puts a file in the trash; never deletes it. */
     public abstract async void trash (string path) throws Error;
-    // Takes the file that was at this path back out of the trash
+    /** Takes the file that was at this path back out of the trash. */
     public abstract async void restore (string original_path) throws Error;
 }
 
-// files.list, files.read inside the folders the person granted the app (read); files.rename, files.move, files.trash (act, undoable).
-// Trash is the trash: there is no tool that deletes for good, and a file outside the granted folders cannot be named at all,
-// because the tool declares only the permissions of those folders ("files:/home/me/Documents", "files.write:/home/me/Documents").
+/**
+ * Tools on the person's granted folders: files.list and files.read read; files.rename, files.move and files.trash act
+ * and can be undone.
+ *
+ * No tool deletes for good, and a file outside the granted folders cannot be named.
+ */
 public class FilesPack : ToolPack {
     public override string id { get { return "files"; } }
-    // The folders the person granted this app, as absolute paths
+    /** The folders the person granted this app, as absolute paths. */
     public string[] folders { get; construct; }
-    // Registered for every folder's permissions when set
+    /** When set, provided for every folder's permissions as the tools are registered. */
     public FilesProvider? provider { get; set; default = null; }
 
+    /** Makes the pack for the granted folders. */
     public FilesPack (string[] folders) {
         Object (folders: folders);
     }
@@ -178,11 +194,17 @@ class FilesTool : Tool {
     }
 }
 
-// The files pack over GIO. Links are followed before anything is compared with the granted folders, so a link inside a folder
-// cannot lead out of it. Trash is g_file_trash; the undo finds the item in trash:/// by the path it came from.
+/**
+ * A {@link Marble.FilesProvider} over GIO.
+ *
+ * Links are followed before paths are compared with the granted folders, so a link inside a folder cannot lead out of
+ * it.
+ */
 public class GioFiles : Object, FilesProvider {
+    /** The granted folders. */
     public string[] folders { get; construct; }
 
+    /** Makes a provider limited to the given folders. */
     public GioFiles (string[] folders) {
         Object (folders: folders);
     }

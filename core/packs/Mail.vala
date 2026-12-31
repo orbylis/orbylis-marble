@@ -5,47 +5,73 @@
 
 namespace Marble {
 
+/** A message as a search lists it. */
 public class MailSummary : Object {
+    /** The message's identifier. */
     public string id { get; set; default = ""; }
+    /** Who sent it. */
     public string from { get; set; default = ""; }
+    /** Its subject. */
     public string subject { get; set; default = ""; }
+    /** Its date, as text. */
     public string date { get; set; default = ""; }
 }
 
+/** A whole message. */
 public class MailMessage : Object {
+    /** The message's identifier. */
     public string id { get; set; default = ""; }
-    // The addresses of the headers (From, To, Cc): what the program knows, not what the body says
+    /** The addresses in the From, To and Cc headers: what the program knows, not what the body says. */
     public string[] addresses { get; set; default = {}; }
+    /** The From header. */
     public string from { get; set; default = ""; }
+    /** The To header. */
     public string to { get; set; default = ""; }
+    /** Its subject. */
     public string subject { get; set; default = ""; }
+    /** Its date, as text. */
     public string date { get; set; default = ""; }
+    /** The text of the message. */
     public string body { get; set; default = ""; }
 }
 
-// What an app that has mail (Mail through Camel, Stamp through its conversation view) gives the mail pack. Nothing here sends,
-// forwards or deletes for good: open_compose only opens the place where a person writes and presses Send themselves (the
-// email portal's compose window).
+/** What an app with mail gives the mail pack. Nothing here sends, forwards or deletes for good. */
 public interface MailProvider : Object {
+    /** Searches the mail, returning at most limit messages. */
     public abstract async GenericArray<MailSummary> search (string query, int limit) throws Error;
+    /** Reads one message. */
     public abstract async MailMessage read_message (string id) throws Error;
+    /** Reads every message of the conversation a message belongs to. */
     public abstract async GenericArray<MailMessage> read_thread (string id) throws Error;
+    /**
+     * Opens a compose window, filled in, where the person writes and presses Send themselves.
+     *
+     * @param reply_to_id the message being replied to, or null
+     */
     public abstract async void open_compose (string to, string cc, string subject, string body, string? reply_to_id) throws Error;
+    /** Adds a label to a message, or removes it. */
     public abstract async void set_label (string id, string label, bool on) throws Error;
+    /** Marks a message read or unread. */
     public abstract async void set_read (string id, bool read) throws Error;
-    // Returns the folder it was in
+    /**
+     * Moves a message to a folder.
+     *
+     * @return the folder it was in
+     */
     public abstract async string move_to_folder (string id, string folder) throws Error;
-    // The names of the folders a message can be moved to, so a model need not guess them. An app that cannot say leaves this.
+    /** The names of the folders a message can be moved to. Fails unless the app implements it. */
     public virtual async string[] list_folders () throws Error {
         throw new ToolError.FAILED ("This app cannot list its folders.");
     }
 }
 
-// mail.search, mail.read_message, mail.read_thread, mail.list_folders (read); mail.draft_reply, mail.draft_new (draft); mail.label, mail.mark_read,
-// mail.move_to_folder (act). Sending, forwarding and deleting for good are never tools.
+/**
+ * Tools on the person's mail: searching and reading; drafting a reply or a new message; labeling, marking read and
+ * moving. Sending, forwarding and deleting for good are never tools.
+ */
 public class MailPack : ToolPack {
     public override string id { get { return "mail"; } }
-    // Tools this app cannot do (Stamp has no mail store for tools): they are left out, not registered to fail
+    /** Names of tools this app cannot do; they are not registered. */
     public string[] exclude { get; set; default = {}; }
 
     private void add (ToolRegistry registry, Tool tool) throws ToolError {

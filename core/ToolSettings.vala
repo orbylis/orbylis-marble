@@ -5,15 +5,20 @@
 
 namespace Marble {
 
-// The person's choices per app and permission (AI Settings > Tools): allow, ask or never. They live in org.orbylis.ai,
-// key "tool-permissions" (a{ss}: "<app id>|<permission>" to "allow", "ask" or "never"). A Flatpak has no such schema and then
-// only the defaults apply (Read and Draft run, Act asks), which is also the safe side.
+/**
+ * The person's choices per app and permission (AI Settings, Tools): allow, ask or never.
+ *
+ * They are stored in org.orbylis.ai. A sandboxed app has no such schema, so choices are then kept only in memory and
+ * the defaults apply until set.
+ */
 public class ToolSettings : Object {
     private GLib.Settings? settings = null;
     private HashTable<string, string> memory = new HashTable<string, string> (str_hash, str_equal);
 
+    /** The choices changed. */
     public signal void changed ();
 
+    /** Opens the stored choices where there are any. */
     public ToolSettings () {
         var source = SettingsSchemaSource.get_default ();
         if (source != null) {
@@ -29,6 +34,7 @@ public class ToolSettings : Object {
         return app_id + "|" + permission;
     }
 
+    /** The person's choice for an app and permission, or null when they made none. */
     public Choice? get_choice (string app_id, string permission) {
         var key = key_of (app_id, permission);
         if (settings != null) {
@@ -41,7 +47,11 @@ public class ToolSettings : Object {
         return value != null ? Choice.parse (value) : null;
     }
 
-    // Choice.parse of nothing clears it
+    /**
+     * Stores a choice for an app and permission.
+     *
+     * @param choice the choice, or null to clear it
+     */
     public void set_choice (string app_id, string permission, Choice? choice) {
         var key = key_of (app_id, permission);
         if (settings != null) {
@@ -64,7 +74,10 @@ public class ToolSettings : Object {
         changed ();
     }
 
-    // What the choices say for a tool
+    /**
+     * What the person's choices say for a tool, combined over all the permissions it declares (see {@link
+     * Marble.ToolPolicy.combine}).
+     */
     public Choice choice_for (string app_id, Tool tool) {
         int[] chosen = {};
         foreach (var p in tool.permissions) {

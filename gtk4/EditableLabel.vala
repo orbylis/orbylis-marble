@@ -10,9 +10,17 @@ namespace Marble {
  * It starts with the stem of the name selected. Return and leaving the field commit, Escape cancels.
  */
 public class EditableLabel : Gtk.Widget {
+    /**
+     * The name was accepted with Return or by leaving the field. Emitted at most once, and not after {@link
+     * Marble.EditableLabel.cancelled}.
+     *
+     * @param text what was typed
+     */
     public signal void committed (string text);
+    /** Editing was given up, as with Escape. */
     public signal void cancelled ();
 
+    /** Whether the field is wrapped and centred rather than one line. */
     public bool wrapped { get; construct; }
 
     private Gtk.Entry? entry;
@@ -21,6 +29,7 @@ public class EditableLabel : Gtk.Widget {
     private bool done = false;
     private uint leaving = 0;
 
+    /** What the field holds. */
     public string text {
         owned get {
             return entry != null ? entry.text : view.buffer.text;
@@ -55,6 +64,12 @@ public class EditableLabel : Gtk.Widget {
         }
     }
 
+    /**
+     * Creates a rename field.
+     *
+     * @param name the current name
+     * @param wrapped true for the wrapped, centred field of the icon view
+     */
     public EditableLabel (string name, bool wrapped = false) {
         Object (wrapped: wrapped);
         if (entry != null) {
@@ -135,6 +150,7 @@ public class EditableLabel : Gtk.Widget {
         }
     }
 
+    /** Accepts what was typed, unless the field was already committed or cancelled. */
     public void commit () {
         if (!done) {
             done = true;
@@ -156,6 +172,7 @@ public class EditableLabel : Gtk.Widget {
         }
     }
 
+    /** Gives up editing, unless the field was already committed or cancelled. */
     public void cancel () {
         if (!done) {
             done = true;

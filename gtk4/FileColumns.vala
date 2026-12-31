@@ -433,6 +433,13 @@ public class FileColumns : Gtk.Widget, FileView {
         Tokyo.add_rules (TOKYO_CSS);
     }
 
+    /**
+     * Creates a column view showing one folder.
+     *
+     * @param root the items of the first column, a list of {@link Marble.FileItem}
+     * @param children gives the items of a folder, for the columns that follow
+     * @param name_sorter orders items by name, after folders; by default in the order a {@link Marble.FileList} sorts names
+     */
     public FileColumns (GLib.ListModel root, owned FileChildrenFunc children, Gtk.Sorter? name_sorter = null) {
         Object ();
         this.children = (owned) children;

@@ -8,7 +8,7 @@ marble6 = library(
     'marble-6',
     widget_sources,
     dependencies: gtk3_deps,
-    vala_args: ['--vapidir', meson.project_build_root() / 'core', '--pkg', 'marble-core-1'],
+    vala_args: ['--vapidir', meson.project_build_root() / 'core', '--pkg', 'marble-core-1', '--vapi-comments'],
     vala_header: 'marble-6.h',
     vala_vapi: 'marble-6.vapi',
     install: true,

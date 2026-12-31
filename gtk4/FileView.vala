@@ -11,6 +11,7 @@ public enum FileHit {
     BLANK,
     /** A grid cell, but none of the parts below */
     CELL,
+    /** A file's or folder's icon */
     ICON,
     /** The name: of a folder in the grid (which opens with one click), of any item in a row */
     NAME,
@@ -31,6 +32,7 @@ public interface FileView : Gtk.Widget {
     public signal void activated (FileItem item, bool new_tab);
     /** A menu is wanted at a point of the view; item is null for the folder's own menu */
     public signal void context_menu_requested (FileItem? item, double x, double y);
+    /** An item was clicked with the middle button. */
     public signal void middle_clicked (FileItem item);
     /** Printable text was typed: for the application's search */
     public signal void characters_typed (string text);
@@ -80,11 +82,15 @@ public interface FileView : Gtk.Widget {
     /** From 0 (smallest) */
     public abstract int zoom_level { get; set; }
 
+    /** Returns to the view's default size. */
     public abstract void zoom_reset ();
+    /** The selected items. */
     public abstract FileItem[] get_selected_items ();
     /** Selects an item, or adds it to the selection, and puts the keyboard there */
     public abstract void select_item (FileItem item, bool only = true);
+    /** Selects every item. */
     public abstract void select_all ();
+    /** Takes the selection away. */
     public abstract void unselect_all ();
     /** Scrolls as little as needed to show the item */
     public abstract void reveal_item (FileItem item);
@@ -96,10 +102,12 @@ public interface FileView : Gtk.Widget {
     /** The types a drop may carry. Until this is called, nothing can be dropped */
     public abstract void set_drop_types (Type[] types);
 
+    /** Makes items one size larger; does nothing at the largest. */
     public void zoom_in () {
         zoom_level++;
     }
 
+    /** Makes items one size smaller; does nothing at the smallest. */
     public void zoom_out () {
         zoom_level--;
     }

@@ -5,109 +5,156 @@
 
 namespace Marble {
 
+/** Why a request to the model service did not succeed. */
 public errordomain ModelsError {
-    // The model service is not running (and could not be started)
+    /** The model service is not running, or did not answer. */
     UNAVAILABLE,
-    // It runs, but no chat model is installed
+    /** The service runs, but no model that could do this is installed. */
     NO_MODEL,
-    // AI is turned off (AI Settings): the service refuses everything
+    /** AI is turned off in AI Settings: the service refuses requests. */
     DISABLED,
-    // The model is being installed right now: not "not installed". Follow it with an InstallWatch.
+    /**
+     * The model is being installed right now. Follow it with a {@link Marble.InstallWatch} instead of reporting it as
+     * missing.
+     */
     INSTALLING,
+    /** Any other failure; the message says what went wrong. */
     FAILED
 }
 
-// A picture, a song or a video from the model service
+/** A picture, a song or a video made by the model service. */
 public class MediaResult : Object {
+    /** The file's contents. */
     public Bytes bytes { get; construct; }
+    /** The file's MIME type as the service sent it, or application/octet-stream when it sent none. */
     public string content_type { get; construct; }
 
+    /** Wraps the contents of a generated file and its MIME type. */
     public MediaResult (Bytes bytes, string content_type) {
         Object (bytes: bytes, content_type: content_type);
     }
 }
 
+/** A model that can be asked questions, as the model service describes it. */
 public class ChatModel : Object {
+    /** The service's identifier for the model, sent with each request. */
     public string id { get; construct; }
+    /** The model's name, to show the person. */
     public string name { get; construct; }
+    /** The catalog's kind of model, such as "chat" or "coding". */
     public string kind { get; construct; }
-    // From the catalog: a small model is quick but easily misled by text it reads
+    /** A small model, from the catalog: quick, but easily misled by text it reads. */
     public bool small { get; set; default = false; }
-    // From the catalog: the model can call tools (the NPU helper answers in words only)
+    /** Whether the model can call tools. The helper on the neural processor answers in words only. */
     public bool tools { get; set; default = false; }
-    // Who serves it ("orbylis" for the models on this computer; a paired computer or a cloud provider later)
+    /** Who serves the model; "orbylis" for the models on this computer. */
     public string provider { get; set; default = "orbylis"; }
-    // Where it runs: "local", "paired:<computer>" or "cloud:<provider>". Anything but "local" leaves this computer.
+    /**
+     * Where the model runs: "local", "paired:<computer>" or "cloud:<provider>". Anything but "local" leaves this
+     * computer.
+     */
     public string origin { get; set; default = "local"; }
-    // Where it would run on this computer: npu, gpu, gpu-offload or cpu ("" when not known or not local)
+    /** Where it would run on this computer: "npu", "gpu", "gpu-offload" or "cpu"; empty when not known or not local. */
     public string device { get; set; default = ""; }
-    // From the catalog: the longest prompt and answer together, in tokens (0 when not known)
+    /** The longest prompt and answer together, in tokens; 0 when not known. */
     public int context { get; set; default = 0; }
-    // From the catalog: the service's ordering of how capable a model is, higher is better (0 when not ranked)
+    /** The catalog's ordering of how capable a model is, higher is better; 0 when not ranked. */
     public int rank { get; set; default = 0; }
 
+    /** Whether the model runs on this computer. */
     public bool is_local {
         get { return origin == "local"; }
     }
 
+    /** Whether the model is served by a cloud provider. */
     public bool is_cloud {
         get { return origin.has_prefix ("cloud:"); }
     }
 
+    /** Describes a model with its identifier, name and kind. */
     public ChatModel (string id, string name, string kind) {
         Object (id: id, name: name, kind: kind);
     }
 }
 
-// A model that completes code in the middle of a file: the prompt is the text before the cursor, the text after it and
-// the model's own marker tokens (from the catalog), and the answer is what goes between.
+/**
+ * A model that completes code in the middle of a file.
+ *
+ * The prompt is built from the text before the cursor, the text after it and the model's own marker tokens.
+ */
 public class CompletionModel : Object {
+    /** The service's identifier for the model. */
     public string id { get; construct; }
+    /** The model's marker that goes before the text preceding the cursor. */
     public string fim_prefix { get; construct; }
+    /** The model's marker that goes before the text following the cursor. */
     public string fim_suffix { get; construct; }
+    /** The model's marker after which the model writes what goes between. */
     public string fim_middle { get; construct; }
 
+    /** Describes a completion model and its fill-in-the-middle markers. */
     public CompletionModel (string id, string fim_prefix, string fim_suffix, string fim_middle) {
         Object (id: id, fim_prefix: fim_prefix, fim_suffix: fim_suffix, fim_middle: fim_middle);
     }
 }
 
-// One tool call a model asked for
+/** One tool call a model asked for. */
 public class ToolCallRequest : Object {
+    /** The call's identifier, which the answer to it must carry. */
     public string id { get; set; default = ""; }
+    /** The name of the tool the model wants to use. */
     public string name { get; set; default = ""; }
-    // The arguments as the model wrote them (JSON text)
+    /** The arguments as the model wrote them, as JSON text. */
     public string arguments { get; set; default = "{}"; }
 }
 
-// What one request to the model came back with: words, tool calls, or both
+/** What one request to the model came back with: words, tool calls, or both. */
 public class ChatReply : Object {
+    /** The words of the answer. */
     public string content { get; set; default = ""; }
-    // What a reasoning model thought before answering. It goes back with the tool calls it led to, or the model loses its place.
+    /** What a reasoning model thought before answering. It must go back with the tool calls it led to. */
     public string reasoning { get; set; default = ""; }
+    /** The tool calls the model asked for, in order. */
     public GenericArray<ToolCallRequest> calls { get; set; default = new GenericArray<ToolCallRequest> (); }
+    /** Why the model stopped, as the service reports it, such as "length" when it ran out of tokens. */
     public string finish_reason { get; set; default = ""; }
 }
 
-// What an app needs from the desktop's model service (orbylis-models, ADR 0041): which chat model to use, an answer that
-// arrives in pieces, and where the model runs. Nothing leaves the computer: the service's socket is private to the user.
+/**
+ * Talks to the desktop's model service over its Unix socket, which is private to the user.
+ *
+ * It finds a model to use, asks questions whose answers arrive in pieces, and follows installs.
+ */
 public class ModelsClient : Object {
+    /** Receives each piece of an answer as it arrives. */
     public delegate void DeltaFunc (string text);
 
     private Soup.Session session;
 
-    // Who is asking, for the per-app choices the service keeps (a Flatpak is recognised by the service itself; a native app is
-    // named here). Set by AskPanel from its app ID.
+    /**
+     * Which app is asking, for the per-app choices the service keeps.
+     *
+     * A sandboxed app is recognized by the service itself; a native app is named here.
+     */
     public string app_id { get; set; default = ""; }
-    // The question is about private content (a private browser window, encrypted mail): the service never sends it to a cloud
-    // provider, whatever else is agreed.
+    /**
+     * Set when the question is about private content (a private browser window, encrypted mail): the service then never
+     * sends it to a cloud provider.
+     */
     public bool private_content { get; set; default = false; }
-    // The person agreed, in the consent sheet, to send the next request to a model outside this computer
+    /**
+     * Set when the person has agreed to send a request to a model outside this computer. It is only sent with requests
+     * to such models.
+     */
     public bool consent_given { get; set; default = false; }
-    // For ask (): false tells a model that reasons before answering to answer straight away (its reasoning would otherwise
-    // be part of the words, and take most of the time)
+    /**
+     * For {@link Marble.ModelsClient.ask}: false tells a model that reasons before answering to answer straight away.
+     */
     public bool thinking { get; set; default = true; }
-    // For ask (): the longest answer to make, in tokens; 0 leaves it to the model's server
+    /**
+     * For {@link Marble.ModelsClient.ask} and {@link Marble.ModelsClient.ask_json}: the longest answer to make, in
+     * tokens; 0 leaves it to the model's server.
+     */
     public int max_tokens { get; set; default = 0; }
 
     // Tells the service who is asking and what the person agreed to. Only requests for a model outside this computer
@@ -143,6 +190,12 @@ public class ModelsClient : Object {
         throw new ModelsError.FAILED ("%s", text ?? "The model could not answer (%u).".printf (msg.status_code));
     }
 
+    /**
+     * Makes a client for the service's socket.
+     *
+     * @param socket_path the socket to use; by default the one named by ORBYLIS_MODELS_SOCKET, else
+     * orbylis-models/api.sock in the user's runtime folder
+     */
     public ModelsClient (string? socket_path = null) {
         var path = socket_path ?? Environment.get_variable ("ORBYLIS_MODELS_SOCKET")
             ?? Path.build_filename (Environment.get_user_runtime_dir (), "orbylis-models", "api.sock");
@@ -169,8 +222,11 @@ public class ModelsClient : Object {
         return parser.get_root ();
     }
 
-    // Every install the service knows of, as it reports them now (see InstallStatus). Only this request has a time limit
-    // (a few seconds): an install itself never does.
+    /**
+     * Lists every install the service knows of, as it reports them now.
+     *
+     * Gives up after five seconds.
+     */
     public async GenericArray<InstallStatus> get_installs () throws Error {
         var cancel = new Cancellable ();
         var limit = Timeout.add_seconds (5, () => {
@@ -192,7 +248,11 @@ public class ModelsClient : Object {
         return all;
     }
 
-    // The install of one model, or null when none is listed
+    /**
+     * Finds the install of one model.
+     *
+     * @return the install, or null when none is listed
+     */
     public async InstallStatus? find_install (string id) throws Error {
         foreach (var i in (yield get_installs ()).data) {
             if (i.id == id) return i;
@@ -200,7 +260,7 @@ public class ModelsClient : Object {
         return null;
     }
 
-    // Whether a model is installed, from the service's list of installed models
+    /** Asks whether a model is in the service's list of installed models. */
     public async bool is_installed (string id) throws Error {
         foreach (var n in (yield get_json ("/v1/models", null)).get_object ().get_array_member ("data").get_elements ()) {
             if (n.get_object ().get_string_member ("id") == id) return true;
@@ -208,8 +268,12 @@ public class ModelsClient : Object {
         return false;
     }
 
-    // Asks the service to install a model and returns at once; the download goes on in the service. A model that is
-    // already installing is joined. Needs the session bus (a Flatpak: --talk-name=org.orbylis.Models1).
+    /**
+     * Asks the service to install a model and returns at once; the download goes on in the service. An install that is
+     * already running is joined.
+     *
+     * Needs the session bus (a sandboxed app: --talk-name=org.orbylis.Models1).
+     */
     public async void start_install (string id) throws Error {
         try {
             var bus = yield Bus.get (BusType.SESSION);
@@ -221,6 +285,7 @@ public class ModelsClient : Object {
         }
     }
 
+    /** Asks the service to stop installing a model. */
     public async void cancel_install (string id) throws Error {
         try {
             var bus = yield Bus.get (BusType.SESSION);
@@ -232,7 +297,10 @@ public class ModelsClient : Object {
         }
     }
 
-    // The installed model to ask: the first chat or coding model, else any installed one
+    /**
+     * Picks an installed model to ask: the first chat or coding model in the catalog, else another installed one that
+     * is not for music, pictures, video or completion.
+     */
     public async ChatModel find_chat_model (Cancellable? cancel = null) throws Error {
         var installed = new GenericArray<string> ();
         foreach (var n in (yield get_json ("/v1/models", cancel)).get_object ().get_array_member ("data").get_elements ()) {
@@ -268,8 +336,12 @@ public class ModelsClient : Object {
         throw new ModelsError.NO_MODEL ("No chat model is installed.");
     }
 
-    // Every installed chat and coding model this computer can run now, in the catalog's order, each with where it would run.
-    // These are all local: nothing from a paired computer or a cloud provider is listed.
+    /**
+     * Lists every installed chat and coding model this computer can run now, in the catalog's order, each with where it
+     * would run.
+     *
+     * Models of paired computers and cloud providers are not listed.
+     */
     public async GenericArray<ChatModel> list_local_chat_models (Cancellable? cancel = null) throws Error {
         var installed = new GenericSet<string> (str_hash, str_equal);
         foreach (var n in (yield get_json ("/v1/models", cancel)).get_object ().get_array_member ("data").get_elements ()) {
@@ -292,8 +364,12 @@ public class ModelsClient : Object {
         return models;
     }
 
-    // The model for short work in the background: the one asked for if it is still here, else one on the neural processor
-    // (quick, and easy on the battery), else the first there is
+    /**
+     * Picks a model for short work in the background: the preferred one if it is still here, else one on the neural
+     * processor, else the first there is.
+     *
+     * @param preferred_id the identifier of the model to use if possible
+     */
     public async ChatModel find_summary_model (string preferred_id = "", Cancellable? cancel = null) throws Error {
         var models = yield list_local_chat_models (cancel);
         if (models.length == 0) throw new ModelsError.NO_MODEL ("No chat model is installed.");
@@ -306,8 +382,10 @@ public class ModelsClient : Object {
         return models[0];
     }
 
-    // The most capable model on this computer, for work whose quality matters more than its speed: not a small one, the
-    // highest ranked, and among equals the one that reads the most
+    /**
+     * Picks the most capable model on this computer, for work whose quality matters more than speed: not a small one,
+     * the highest ranked, and among equals the one with the longest context.
+     */
     public async ChatModel find_best_chat_model (Cancellable? cancel = null) throws Error {
         ChatModel? best = null;
         foreach (var model in (yield list_local_chat_models (cancel)).data) {
@@ -318,8 +396,12 @@ public class ModelsClient : Object {
         return best;
     }
 
-    // The models the person can pick between, from the service's list route: installed chat and coding models, each saying
-    // who serves it and where it runs. An older service without the route gives the models it has, all on this computer.
+    /**
+     * Lists the installed chat and coding models the person can pick between, each saying who serves it and where it
+     * runs.
+     *
+     * With a service too old to list them, gives one model, as {@link Marble.ModelsClient.find_chat_model} picks it.
+     */
     public async GenericArray<ChatModel> list_models (Cancellable? cancel = null) throws Error {
         var models = new GenericArray<ChatModel> ();
         Json.Node? root = null;
@@ -345,8 +427,15 @@ public class ModelsClient : Object {
         return models;
     }
 
-    // Asks one question with an optional system message. Each piece of the answer goes to on_delta as it arrives; the
-    // whole answer is returned.
+    /**
+     * Asks one question and streams the answer.
+     *
+     * @param model the model to ask
+     * @param system an optional system message
+     * @param user the question
+     * @param on_delta called with each piece of the answer as it arrives
+     * @return the whole answer
+     */
     public async string ask (ChatModel model, string? system, string user, DeltaFunc? on_delta, Cancellable? cancel = null) throws Error {
         var b = new Json.Builder ();
         b.begin_object ();
@@ -406,8 +495,14 @@ public class ModelsClient : Object {
         return whole.str;
     }
 
-    // Asks for an answer that is a JSON object of the given shape (a JSON schema), in one piece, without reasoning first.
-    // A model on the neural processor does not follow the shape, so what comes back still has to be checked.
+    /**
+     * Asks for an answer that is a JSON object of the given shape, in one piece and without reasoning first.
+     *
+     * A model on the neural processor does not follow the shape, so the caller still has to check what comes back.
+     *
+     * @param schema a JSON schema for the answer
+     * @return the object the model answered with
+     */
     public async Json.Object ask_json (ChatModel model, string? system, string user, Json.Object schema,
                                        Cancellable? cancel = null) throws Error {
         var messages = new Json.Array ();
@@ -482,8 +577,14 @@ public class ModelsClient : Object {
         return o;
     }
 
-    // One round of a conversation: the messages so far (OpenAI chat form), optionally with tools the model may call. The words
-    // arrive through on_delta; tool calls are put together from their pieces and returned with the reply.
+    /**
+     * Runs one round of a conversation.
+     *
+     * The words arrive through on_delta; tool calls are put together from their pieces and returned with the reply.
+     *
+     * @param messages the messages so far, in OpenAI chat form
+     * @param tools the tools the model may call, or null for none
+     */
     public async ChatReply chat (ChatModel model, Json.Array messages, Json.Array? tools, DeltaFunc? on_delta,
                                  Cancellable? cancel = null) throws Error {
         var root = new Json.Object ();
@@ -573,9 +674,13 @@ public class ModelsClient : Object {
         return reply;
     }
 
-    // The installed model to complete code with: one the catalog marks "completion" and gives fill-in-the-middle tokens
-    // A picture, a song or a video from the model service. route is "images/generate", "videos/generate" or "music/generate";
-    // the request is that route's JSON body. Returns the file's bytes and its content type.
+    /**
+     * Has the model service make a picture, a song or a video.
+     *
+     * @param route "images/generate", "videos/generate" or "music/generate"
+     * @param request the JSON body that route takes
+     * @return the file's contents and MIME type
+     */
     public async MediaResult generate_media (string route, Json.Object request, Cancellable? cancel = null) throws Error {
         var gen = new Json.Generator ();
         var node = new Json.Node (Json.NodeType.OBJECT);
@@ -609,6 +714,7 @@ public class ModelsClient : Object {
         return new MediaResult (reply, msg.get_response_headers ().get_content_type (null) ?? "application/octet-stream");
     }
 
+    /** Picks an installed model that the catalog marks for completion and gives fill-in-the-middle markers. */
     public async CompletionModel find_completion_model (Cancellable? cancel = null) throws Error {
         var installed = new GenericArray<string> ();
         foreach (var n in (yield get_json ("/v1/models", cancel)).get_object ().get_array_member ("data").get_elements ()) {
@@ -630,16 +736,24 @@ public class ModelsClient : Object {
         throw new ModelsError.NO_MODEL ("No completion model is installed.");
     }
 
-    // The text that goes between prefix and suffix, at most max_tokens long, stopping at the model's own markers. Nothing
-    // is streamed: a completion is a few tokens and is shown whole. Cancelling stops the model.
+    /**
+     * Gets the text that goes between prefix and suffix, stopping at the model's own markers.
+     *
+     * Nothing is streamed. Cancelling stops the model.
+     *
+     * @param max_tokens the longest completion to make
+     */
     public async string complete (CompletionModel model, string prefix, string suffix, int max_tokens = 64,
                                   Cancellable? cancel = null) throws Error {
         bool cut;
         return yield complete_marked (model, prefix, suffix, max_tokens, cancel, out cut);
     }
 
-    // Like complete (), and says whether the model ran out of tokens (`cut`) instead of finishing, so the last line may be
-    // half written.
+    /**
+     * Like {@link Marble.ModelsClient.complete}, and also says whether the model ran out of tokens.
+     *
+     * @param cut set to true when the answer was cut off, so its last line may be half written
+     */
     public async string complete_marked (CompletionModel model, string prefix, string suffix, int max_tokens,
                                          Cancellable? cancel, out bool cut) throws Error {
         cut = false;
@@ -678,8 +792,11 @@ public class ModelsClient : Object {
         return choice.get_string_member ("text");
     }
 
-    // True only when the service answers and says AI is turned off. An app hides its AI features then. A service that is not
-    // running (or an older one that does not know) does not count as off: the app shows its own prompt to get it running.
+    /**
+     * True only when the service answers and says AI is turned off; an app hides its AI features then.
+     *
+     * A service that is not running, or one too old to know, does not count as off.
+     */
     public async bool is_turned_off (Cancellable? cancel = null) {
         try {
             var status = (yield get_json ("/orbylis/v1/status", cancel)).get_object ();
@@ -689,9 +806,12 @@ public class ModelsClient : Object {
         }
     }
 
-    // True when the service answers and AI is on. A service that is not running is started through D-Bus (a Flatpak needs
-    // --talk-name=org.orbylis.Models1 for that); when it cannot be reached at all, AI counts as unavailable so an app
-    // shows nothing of it. An older service without the status route is taken to be on.
+    /**
+     * True when the service answers and AI is on.
+     *
+     * A service that is not running is started through D-Bus (a sandboxed app needs --talk-name=org.orbylis.Models1);
+     * when it cannot be reached at all this is false. A service too old to report its status counts as on.
+     */
     public async bool is_enabled (Cancellable? cancel = null) {
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
@@ -728,7 +848,11 @@ public class ModelsClient : Object {
         yield;
     }
 
-    // Where the model that is loaded now runs: "gpu", "gpu-offload", "cpu" or "npu"; null when none is loaded
+    /**
+     * Where the model that is loaded now runs.
+     *
+     * @return "gpu", "gpu-offload", "cpu" or "npu", or null when none is loaded
+     */
     public async string? loaded_device () {
         try {
             var bus = yield Bus.get (BusType.SESSION);
@@ -742,6 +866,11 @@ public class ModelsClient : Object {
         }
     }
 
+    /**
+     * Words for a device name, such as "on the graphics card", translated.
+     *
+     * @param device "gpu", "gpu-offload", "npu", or anything else for the processor
+     */
     public static string describe_device (string device) {
         switch (device) {
             case "gpu": return _("on the graphics card");

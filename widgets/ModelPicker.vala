@@ -11,15 +11,16 @@ internal class ModelRow : Gtk.Button {
     public ChatModel model;
 }
 
-// The model switcher: a flat button that names the model in use and opens a list of the models the person can pick,
-// grouped by where they run ("On this computer", then each paired computer, then each cloud provider). A footer link opens
-// AI Settings. The list comes from ModelsClient.list_models (); the app policy (ModelPrefs) greys out models that leave
-// the computer when the person told this app never to use them.
-//
-//     picker.set_models (models, current, prefs);
-//     picker.picked.connect ((model) => ...);
+/**
+ * The model switcher: a flat button that names the model in use and opens the list of models to pick from, grouped by
+ * where they run (this computer, each paired computer, each cloud provider), with a link to AI Settings.
+ */
 public class ModelPicker : Gtk.Box {
-    // The person picked a model from the list (not emitted for the model that is already in use)
+    /**
+     * The person picked a model from the list. Not emitted for the model already in use.
+     *
+     * @param model the model picked
+     */
     public signal void picked (ChatModel model);
 
     private Gtk.MenuButton button;
@@ -29,6 +30,7 @@ public class ModelPicker : Gtk.Box {
     private ChatModel? current = null;
     private ModelPrefs? prefs = null;
 
+    /** Creates an empty picker; fill it with {@link Marble.ModelPicker.set_models}. */
     public ModelPicker () {
         Object (orientation: Gtk.Orientation.HORIZONTAL, spacing: 0);
         build ();
@@ -68,7 +70,12 @@ public class ModelPicker : Gtk.Box {
 #endif
     }
 
-    // Who a group of models belongs to, for its heading
+    /**
+     * The heading for the models of one origin.
+     *
+     * @param origin "local", "paired:name" or "cloud:provider"
+     * @return the heading; an origin of another form is returned as it is
+     */
     public static string group_title (string origin) {
         if (origin == "local") return _("On this computer");
         if (origin.has_prefix ("paired:")) return _("On %s").printf (origin.substring (7));
@@ -76,6 +83,12 @@ public class ModelPicker : Gtk.Box {
         return origin;
     }
 
+    /**
+     * The name people know a cloud provider's models by, such as "Claude" for anthropic.
+     *
+     * @param provider the provider's identifier
+     * @return the name, or the identifier itself when unknown
+     */
     public static string provider_name (string provider) {
         switch (provider) {
             case "anthropic": return _("Claude");
@@ -86,7 +99,12 @@ public class ModelPicker : Gtk.Box {
         }
     }
 
-    // Short tags next to a model: where it runs, and what to know before trusting it
+    /**
+     * Short tags shown next to a model in the list: the device it runs on, "Small" and "Cloud".
+     *
+     * @param model the model
+     * @return the tags that apply
+     */
     public static string[] tags (ChatModel model) {
         string[] result = {};
         switch (model.device) {
@@ -101,7 +119,12 @@ public class ModelPicker : Gtk.Box {
         return result;
     }
 
-    // The label on the button itself
+    /**
+     * The label for the model in use: its name, with where it runs and whether it is a small model.
+     *
+     * @param model the model
+     * @return the label
+     */
     public static string describe (ChatModel model) {
         var text = model.name;
         if (model.is_local && model.device != "") {
@@ -114,11 +137,12 @@ public class ModelPicker : Gtk.Box {
         return model.small ? _("%s (small model)").printf (text) : text;
     }
 
-    // The list itself, for tests that look at it
+    /** The popover that holds the list. */
     public Gtk.Popover list_popover {
         get { return pop; }
     }
 
+    /** Opens the list. */
     public void open () {
 #if !GTK4
         pop.show_all ();
@@ -159,7 +183,13 @@ public class ModelPicker : Gtk.Box {
         button.popover = pop;
     }
 
-    // The list to show and the model in use; `prefs` (optional) says which models this app may not use
+    /**
+     * Sets the list and the model in use.
+     *
+     * @param models the models to offer
+     * @param current the model in use, or null for none
+     * @param prefs the app's model choices; models it does not allow are greyed out
+     */
     public void set_models (GenericArray<ChatModel> models, ChatModel? current, ModelPrefs? prefs = null) {
         this.current = current;
         this.prefs = prefs;

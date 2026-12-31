@@ -5,10 +5,15 @@
 
 namespace Marble {
 
-// The model download an app is waiting for: its name, how much of it has arrived, a bar and Cancel; when the install fails,
-// the reason and Retry. The same in every app that needs a model. It shows what an InstallWatch reports and starts nothing
-// by itself except a retry, which asks the watch to start again.
+/**
+ * The model download an app is waiting for: its name, a progress bar with what has arrived, and Cancel; when the
+ * install fails, the reason and Try Again.
+ *
+ * It shows what an {@link Marble.InstallWatch} reports and starts nothing by itself; Try Again asks the watch to start
+ * over.
+ */
 public class InstallView : Gtk.Box {
+    /** The install being shown. */
     public InstallWatch watch { get; construct; }
 
     private Gtk.Label title;
@@ -18,6 +23,11 @@ public class InstallView : Gtk.Box {
     private Gtk.Button retry_button;
     private uint pulse_source = 0;
 
+    /**
+     * Creates a view of an install.
+     *
+     * @param watch the install to show
+     */
     public InstallView (InstallWatch watch) {
         Object (watch: watch, orientation: Gtk.Orientation.VERTICAL, spacing: 8);
 

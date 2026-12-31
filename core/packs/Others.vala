@@ -7,21 +7,37 @@ namespace Marble {
 
 // ---- calendar and tasks (Evolution Data Server) ----
 
-// What the calendar pack needs: the person's events and tasks. Times are ISO 8601 text.
+/** The person's events and tasks. Times are ISO 8601 text. */
 public interface CalendarProvider : Object {
+    /** The events between two times. */
     public abstract async string list_events (string from, string to) throws Error;
+    /** Free time of at least the given length between two times. */
     public abstract async string find_free_time (int minutes, string from, string to) throws Error;
+    /** The open tasks. */
     public abstract async string list_tasks () throws Error;
-    // Returns an id the undo can use
+    /**
+     * Adds an event.
+     *
+     * @return an identifier that {@link Marble.CalendarProvider.remove_item} accepts
+     */
     public abstract async string add_event (string title, string start, string end, string calendar) throws Error;
+    /**
+     * Adds a task.
+     *
+     * @return an identifier that {@link Marble.CalendarProvider.remove_item} accepts
+     */
     public abstract async string add_task (string title, string due) throws Error;
+    /** Removes an event or task that was added. */
     public abstract async void remove_item (string id) throws Error;
 }
 
-// calendar.list_events, calendar.find_free_time, tasks.list (read); calendar.add_event, tasks.add (act, undoable)
+/**
+ * Tools on the calendar and tasks: calendar.list_events, calendar.find_free_time and tasks.list read;
+ * calendar.add_event and tasks.add act and can be undone.
+ */
 public class CalendarPack : ToolPack {
     public override string id { get { return "calendar"; } }
-    // Tools this app cannot do (Stamp has no mail store for tools): they are left out, not registered to fail
+    /** Names of tools this app cannot do; they are not registered. */
     public string[] exclude { get; set; default = {}; }
 
     private void add (ToolRegistry registry, Tool tool) throws ToolError {
@@ -109,15 +125,22 @@ class CalendarTool : Tool {
 
 // ---- page (the WebKit wrapper) and terminal (the ghostty-gtk wrapper) ----
 
+/** The web page that is open. */
 public interface PageProvider : Object {
+    /** The text of the page. */
     public abstract async string read_text () throws Error;
+    /** The text selected on the page. */
     public abstract async string read_selection () throws Error;
+    /** The links on the page. */
     public abstract async string find_links () throws Error;
-    // Shows a translation of the page the person accepted
+    /** Shows a translation of the page that the person accepted. */
     public abstract async void show_translation (string text) throws Error;
 }
 
-// page.read_text, page.read_selection, page.find_links (read); page.translate (draft). No browsing actions.
+/**
+ * Tools on the open page: page.read_text, page.read_selection and page.find_links read; page.translate suggests a
+ * translation. There are no browsing actions.
+ */
 public class PagePack : ToolPack {
     public override string id { get { return "page"; } }
 
@@ -173,13 +196,15 @@ class PageTool : Tool {
     }
 }
 
+/** The text of the terminal. */
 public interface TerminalProvider : Object {
+    /** The output of the last command. */
     public abstract async string read_last_output () throws Error;
+    /** The selected text. */
     public abstract async string read_selection () throws Error;
 }
 
-// terminal.read_last_output, terminal.read_selection (read). No tools that run anything: running commands is the agent's
-// domain (orbylis-agent), and a command is never a tool.
+/** Tools on the terminal: terminal.read_last_output and terminal.read_selection. Nothing here runs a command. */
 public class TerminalPack : ToolPack {
     public override string id { get { return "terminal"; } }
 

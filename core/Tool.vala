@@ -5,39 +5,50 @@
 
 namespace Marble {
 
-// What a tool gives back
+/** What a tool gives back. */
 public class ToolResult : Object {
-    // What the model is told
+    /** What the model is told. */
     public string text { get; set; default = ""; }
-    // For a Draft tool: what the card shows for the person to accept or turn down
+    /** For a draft tool: what the card shows for the person to accept or turn down. */
     public string preview { get; set; default = ""; }
-    // Values the person can see and may be used in later calls without a flag (the real sender of a message)
+    /**
+     * Values the person can see, which may be used in later calls without being pointed out (the real sender of a
+     * message).
+     */
     public string[] visible { get; set; default = {}; }
-    // What the tool needs to take its action back
+    /** What the tool needs to take its action back. */
     public Variant? undo_data { get; set; default = null; }
-    // Said on the card after it ran ("Replaced 12 words")
+    /** What the card says after the tool ran, such as "Replaced 12 words". */
     public string summary { get; set; default = ""; }
 
+    /** Makes a result with the text the model is told. */
     public ToolResult (string text = "") {
         Object (text: text);
     }
 }
 
-// What a handler receives from Marble instead of the mail store, the files or the network: only what the tool declared.
-// A handler that asks for anything else fails (and so fails the tests).
+/** What a tool's handler gets instead of direct access to mail, files or the network: only what the tool declared. */
 public class ToolContext : Object {
+    /** The app running the tool. */
     public string app_id { get; construct; }
+    /** The tool being run. */
     public Tool tool { get; construct; }
+    /** Cancelled when the person stops the question. */
     public Cancellable? cancel { get; construct; }
     private ToolRegistry registry;
 
+    /** Makes the context for one call of a tool. */
     public ToolContext (ToolRegistry registry, string app_id, Tool tool, Cancellable? cancel = null) {
         Object (app_id: app_id, tool: tool, cancel: cancel);
         this.registry = registry;
     }
 
-    // The object that stands for a permission (a message store for mail.read, the open document for document.write). It exists
-    // only if the tool declared the permission.
+    /**
+     * The object that stands for a permission, such as a message store for mail.read.
+     *
+     * Throws {@link Marble.ToolError.DENIED} when the tool did not declare the permission, and {@link
+     * Marble.ToolError.FAILED} when the app provides nothing for it.
+     */
     public Object capability (string permission) throws ToolError {
         if (!tool.declares (permission)) {
             throw new ToolError.DENIED ("%s did not declare %s.".printf (tool.name, permission));
@@ -50,29 +61,41 @@ public class ToolContext : Object {
     }
 }
 
-// One thing a model may ask an app to do. Marble holds the declaration; the policy decides whether a call runs.
-//
-// An app registers its own tool with a FuncTool (plain functions) or a subclass (when the work is asynchronous). The handler
-// bodies are the only action code an app has: nothing in an app reacts to model output directly.
+/**
+ * One thing a model may ask an app to do.
+ *
+ * An app registers its own tool with a {@link Marble.FuncTool}, or a subclass when the work is asynchronous. {@link
+ * Marble.ToolPolicy} decides whether a call runs.
+ */
 public abstract class Tool : Object {
+    /** The tool's name, lowercase, such as "document.outline". */
     public string name { get; construct; }
+    /** What the tool does, as the model is told. */
     public string description { get; construct; }
-    // The arguments as a JSON schema object, as text: {"type":"object","properties":{...},"required":[...]}
+    /** The arguments as a JSON schema object, as text. */
     public string schema { get; construct; }
+    /** How much the tool can do. */
     public ToolTier tier { get; construct; }
+    /** The permissions the tool declares. */
     public string[] permissions { get; construct; }
-    // The label of the Accept button on a Draft card ("Replace Selection"); empty means "Accept"
+    /** The label of the Accept button on a draft card, such as "Replace Selection"; empty means "Accept". */
     public string accept_label { get; set; default = ""; }
-    // Names of arguments that hold things the person must be able to see (recipients, a calendar): a value they cannot see
-    // anywhere in the turn is pointed out on the card
+    /**
+     * Names of arguments holding things the person must be able to see (recipients, a calendar): a value not seen in
+     * the turn is pointed out on the card.
+     */
     public string[] watched { get; construct set; default = {}; }
-    // The result is text from outside (a message, a page, terminal output): it taints the turn
+    /**
+     * Set when the result is text from outside (a message, a page, terminal output); names where it comes from and
+     * taints the turn.
+     */
     public string? taint_source { get; construct set; default = null; }
-    // Gives the card its own look and layout ("settings": what changes, from and to). Empty: the ordinary card.
+    /** Gives the card its own look and layout ("settings": what changes, from and to); empty for the ordinary card. */
     public string card_style { get; set; default = ""; }
-    // Whether the action can be taken back (an Act tool must be)
+    /** Whether the action can be taken back. An act tool must be undoable. */
     public virtual bool undoable { get { return false; } }
 
+    /** Whether the tool declared a permission. A permission for a folder also covers what is below it. */
     public bool declares (string permission) {
         foreach (var p in permissions) {
             if (p == permission) return true;
@@ -83,37 +106,55 @@ public abstract class Tool : Object {
         return false;
     }
 
-    // Read: reads and returns what the model asked for. Draft: prepares the suggestion and changes nothing (the preview goes on the
-    // card). Act: does the action.
+    /**
+     * Runs the tool. A read tool returns what was asked for, a draft tool prepares a suggestion and changes nothing,
+     * and an act tool does the action.
+     */
     public abstract async ToolResult execute (ToolContext ctx, Json.Object args) throws Error;
 
-    // Draft only: what accepting does. It runs only when the person presses Accept.
+    /**
+     * Draft tools only: does what accepting the suggestion means. Runs only when the person presses Accept.
+     *
+     * @param prepared what {@link Marble.Tool.execute} returned
+     */
     public virtual async void apply (ToolContext ctx, Json.Object args, ToolResult prepared) throws Error {
         throw new ToolError.FAILED ("%s has nothing to apply.".printf (name));
     }
 
-    // Act only: takes the action back
+    /**
+     * Act tools and accepted drafts that can be undone: takes the action back.
+     *
+     * @param done what {@link Marble.Tool.execute} returned
+     */
     public virtual async void undo (ToolContext ctx, Json.Object args, ToolResult done) throws Error {
         throw new ToolError.FAILED ("%s cannot be undone.".printf (name));
     }
 
-    // Act only: what the card shows under the title before the person decides (a setting's value now and after). Reads the
-    // current state and changes nothing; may throw (the card then says why).
+    /**
+     * Act tools only: what the card shows under the title before the person decides, such as a setting's value now and
+     * after.
+     *
+     * Reads the current state and changes nothing; an error is shown on the card.
+     */
     public virtual async string explain (ToolContext ctx, Json.Object args) throws Error {
         return "";
     }
 
-    // One line for the card: what the call is about to do
+    /** One line for the card: what the call is about to do. */
     public virtual string describe (Json.Object args) {
         return description;
     }
 }
 
-// A tool made of plain functions
+/** A tool made of plain functions. */
 public class FuncTool : Tool {
+    /** Runs the tool; see {@link Marble.Tool.execute}. */
     public delegate ToolResult Run (ToolContext ctx, Json.Object args) throws Error;
+    /** Applies an accepted draft; see {@link Marble.Tool.apply}. */
     public delegate void Apply (ToolContext ctx, Json.Object args, ToolResult prepared) throws Error;
+    /** Takes the action back; see {@link Marble.Tool.undo}. */
     public delegate void Undo (ToolContext ctx, Json.Object args, ToolResult done) throws Error;
+    /** Words for the card; see {@link Marble.Tool.describe}. */
     public delegate string Describe (Json.Object args);
 
     private Run run_func;
@@ -123,6 +164,19 @@ public class FuncTool : Tool {
 
     public override bool undoable { get { return undo_func != null; } }
 
+    /**
+     * Makes a tool from functions. The tool is undoable when an undo function is given.
+     *
+     * @param name the tool's name
+     * @param description what the tool does, for the model
+     * @param schema the arguments as a JSON schema, as text
+     * @param tier how much the tool can do
+     * @param permissions the permissions it declares
+     * @param run runs the tool
+     * @param apply applies an accepted draft
+     * @param undo takes the action back
+     * @param describe words for the card; the description is used without it
+     */
     public FuncTool (string name, string description, string schema, ToolTier tier, string[] permissions, owned Run run,
                      owned Apply? apply = null, owned Undo? undo = null, owned Describe? describe = null) {
         Object (name: name, description: description, schema: schema, tier: tier, permissions: permissions);
@@ -151,21 +205,31 @@ public class FuncTool : Tool {
     }
 }
 
-// A set of tools that many apps share (core, document, mail, ...). A pack registers its tools; the app supplies the providers
-// the pack's permissions stand for.
+/**
+ * A set of tools many apps share (core, document, mail and so on). The app supplies the providers the pack's
+ * permissions stand for.
+ */
 public abstract class ToolPack : Object {
+    /** A short name for the pack. */
     public abstract string id { get; }
+    /** Adds the pack's tools to a registry. */
     public abstract void register_tools (ToolRegistry registry) throws ToolError;
 }
 
-// The tools of one app: the shared packs plus what the app registers itself. Every tool is checked as it comes in.
+/** The tools of one app: the shared packs plus what the app registers itself. Every tool is checked as it comes in. */
 public class ToolRegistry : Object {
     private HashTable<string, Tool> tools = new HashTable<string, Tool> (str_hash, str_equal);
     private HashTable<string, Object> providers = new HashTable<string, Object> (str_hash, str_equal);
     private GenericArray<string> order = new GenericArray<string> ();
 
+    /** A tool was added. */
     public signal void changed ();
 
+    /**
+     * Adds a tool.
+     *
+     * Throws {@link Marble.ToolError.BAD_DECLARATION} when its declaration is refused or the name is taken.
+     */
     public void add (Tool tool) throws ToolError {
         ToolPolicy.validate (tool.name, tool.tier, tool.permissions, tool.undoable);
         if (tools.contains (tool.name)) {
@@ -176,25 +240,29 @@ public class ToolRegistry : Object {
         changed ();
     }
 
+    /** Adds the tools of a pack. */
     public void add_pack (ToolPack pack) throws ToolError {
         pack.register_tools (this);
     }
 
+    /** The tool of this name, or null. */
     public unowned Tool? find (string name) {
         return tools[name];
     }
 
+    /** The names of all tools, in the order they were added. */
     public string[] names () {
         string[] result = {};
         foreach (var n in order.data) result += n;
         return result;
     }
 
-    // The object a permission stands for in this app (a pack asks for it by name through ToolContext.capability)
+    /** Sets the object a permission stands for in this app. */
     public void provide (string permission, Object provider) {
         providers[permission] = provider;
     }
 
+    /** The object provided for a permission, or for the closest folder above it, or null. */
     public Object? provider_for (string permission) {
         var exact = providers[permission];
         if (exact != null) return exact;
@@ -213,8 +281,10 @@ public class ToolRegistry : Object {
         return best;
     }
 
-    // What this app offers, as JSON the AI Settings > Tools page reads: each tool's tier, permissions and whether it can be undone.
-    // Written to $XDG_DATA_HOME/orbylis-marble/tools/<app id>.json
+    /**
+     * What this app offers, as the JSON that AI Settings reads: each tool's tier, permissions and whether it can be
+     * undone.
+     */
     public string declaration (string app_id, string app_name) {
         var b = new Json.Builder ();
         b.begin_object ();
@@ -242,7 +312,7 @@ public class ToolRegistry : Object {
         return gen.to_data (null);
     }
 
-    // Writes the declaration where AI Settings looks for it. Failing is harmless: the page just does not list this app.
+    /** Writes {@link Marble.ToolRegistry.declaration} where AI Settings looks for it. Failures are ignored. */
     public void publish_declaration (string app_id) {
         try {
             var dir = Path.build_filename (Environment.get_user_data_dir (), "orbylis-marble", "tools");
@@ -254,7 +324,10 @@ public class ToolRegistry : Object {
         }
     }
 
-    // The tools array of a chat request: those a model with this support may be offered, minus any the person turned off
+    /**
+     * The tools array of a chat request: those a model with this support may be offered, minus any the person turned
+     * off.
+     */
     public Json.Array specs (ToolSupport support, string app_id, ToolSettings settings) {
         var array = new Json.Array ();
         if (support == ToolSupport.NONE) return array;

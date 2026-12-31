@@ -13,7 +13,9 @@ namespace Marble {
         /** The least contrast between the header bar and its text. */
         public const double MIN_CONTRAST = 4.5;
 
+        /** The header bar colour in the light style. */
         public string light { get; construct; }
+        /** The header bar colour in the dark style. */
         public string dark { get; construct; }
 
         private static Gtk.CssProvider? provider = null;

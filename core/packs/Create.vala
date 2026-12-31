@@ -5,17 +5,23 @@
 
 namespace Marble {
 
-// What the create pack needs: making a picture, a song or a video and keeping the file where the person can find it.
+/** Makes a picture, a song or a video and keeps the file where the person can find it. */
 public interface CreateProvider : Object {
-    // kind is "picture", "music" or "video"; args are the tool's arguments. Returns the path of the file it saved.
+    /**
+     * Makes and saves a file.
+     *
+     * @param kind "picture", "music" or "video"
+     * @param args the tool's arguments
+     * @return the path of the saved file
+     */
     public abstract async string create (string kind, Json.Object args, Cancellable? cancel) throws Error;
-    // Puts a file this pack made in the trash
+    /** Puts a file made here in the trash. */
     public abstract async void discard (string path) throws Error;
 }
 
-// create.picture, create.music, create.video (act, undoable): each asks the model service to make something, which takes the
-// computer's graphics for a while, so the card asks every time. The file is saved in a folder the person chose and the undo puts it
-// in the trash.
+/**
+ * The tools create.picture, create.music and create.video. They act, so the card asks first; undoing trashes the file.
+ */
 public class CreatePack : ToolPack {
     public override string id { get { return "create"; } }
 
@@ -66,12 +72,14 @@ class CreateTool : Tool {
     }
 }
 
-// The create pack over the model service (orbylis-models): POST /orbylis/v1/{images,music,videos}/generate. The file goes in
-// output_dir under a name made from the description.
+/** A {@link Marble.CreateProvider} over the model service. */
 public class ModelsCreate : Object, CreateProvider {
+    /** The client used to talk to the model service. */
     public ModelsClient client { get; construct; }
+    /** The folder the files are saved in. */
     public string output_dir { get; construct; }
 
+    /** Makes a provider that saves into a folder. */
     public ModelsCreate (ModelsClient client, string output_dir) {
         Object (client: client, output_dir: output_dir);
     }
@@ -83,7 +91,11 @@ public class ModelsCreate : Object, CreateProvider {
         return (int) v.clamp (low, high);
     }
 
-    // The request the service gets, with the sizes and lengths kept to what it accepts
+    /**
+     * Builds the request the service gets from a tool's arguments, keeping sizes and lengths within what it accepts.
+     *
+     * @param route set to the route the request goes to
+     */
     public static Json.Object request_for (string kind, Json.Object args, out string route) throws ToolError {
         var prompt = args.get_string_member ("prompt").strip ();
         var req = new Json.Object ();
@@ -128,7 +140,7 @@ public class ModelsCreate : Object, CreateProvider {
         }
     }
 
-    // "a-red-fox-in-snow-20261223-101500.png": the words of the description, then the time, so nothing is overwritten
+    /** A file name from the words of a description and the current time, so nothing is overwritten. */
     public static string file_name (string prompt, string ext) {
         var slug = new StringBuilder ();
         bool dash = true;

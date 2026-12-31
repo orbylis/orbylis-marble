@@ -200,8 +200,10 @@ private class FileIcon : Gtk.Widget {
  * overlap one another, which no stock container can say.
  */
 public class FileCell : Gtk.Widget {
+    /** The item the cell shows, or null when unbound. */
     public FileItem? item { get; private set; }
     private bool _selected;
+    /** Whether the cell is drawn as selected. */
     public bool selected {
         get { return _selected; }
         set {
@@ -308,6 +310,7 @@ public class FileCell : Gtk.Widget {
     internal int editor_start = 6;
     internal bool placeholder { get; private set; }
 
+    /** Creates the name part of a list or column row. */
     public FileCell.in_row () {
         row = true;
         add_css_class ("row");
@@ -348,6 +351,11 @@ public class FileCell : Gtk.Widget {
         base.dispose ();
     }
 
+    /**
+     * Shows an item and follows its changes.
+     *
+     * @param item the item
+     */
     public void bind (FileItem item) {
         unbind ();
         this.item = item;
@@ -355,6 +363,7 @@ public class FileCell : Gtk.Widget {
         refresh ();
     }
 
+    /** Stops showing the item and clears the selection mark. */
     public void unbind () {
         if (item != null) {
             item.changed.disconnect (refresh);
@@ -363,6 +372,11 @@ public class FileCell : Gtk.Widget {
         selected = false;
     }
 
+    /**
+     * Sizes the cell for a zoom level.
+     *
+     * @param level from 0 for the smallest
+     */
     public void set_zoom_level (int level) {
         this.level = level;
         metrics = !compact ? FileMetrics.for_level (level)
@@ -461,6 +475,7 @@ public class FileCell : Gtk.Widget {
         return { { FileMetrics.MARGIN, top }, { metrics.cell - 2 * FileMetrics.MARGIN, bottom - top } };
     }
 
+    /** Where the icon is, in the cell's coordinates. */
     public Graphene.Rect get_icon_rect () {
         if (row) {
             return mirror ({ { metrics.icon_x, ROW_PAD }, { metrics.icon, metrics.icon } });
@@ -468,6 +483,7 @@ public class FileCell : Gtk.Widget {
         return { { metrics.icon_x, metrics.icon_y }, { metrics.icon, metrics.icon } };
     }
 
+    /** Where the selection check mark is, in the cell's coordinates; empty when the cell has no marks. */
     public Graphene.Rect get_helper_rect () {
         if (!marks) {
             return { { 0, 0 }, { 0, 0 } };

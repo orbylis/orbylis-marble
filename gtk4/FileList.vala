@@ -642,6 +642,12 @@ public class FileList : FileRows {
         remeasure ();
     }
 
+    /**
+     * Expands or collapses a folder of the list. Does nothing when the item is not in it.
+     *
+     * @param item the folder
+     * @param expanded whether it shows its contents
+     */
     public void set_expanded (FileItem item, bool expanded) {
         var position = position_of (item);
         if (position != uint.MAX) {

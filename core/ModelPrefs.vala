@@ -5,32 +5,36 @@
 
 namespace Marble {
 
-// What a model that runs somewhere else may do for an app. "ask": each time one is picked, the person is shown what would
-// leave the computer and agrees. "never": the app does not use models that leave the computer.
+/** Whether an app may use a model that runs somewhere else. */
 public enum CloudPolicy {
+    /** Each time one is picked, the person is shown what would leave the computer and agrees. */
     ASK,
+    /** The app does not use models that leave the computer. */
     NEVER;
 
+    /** The stored form: "ask" or "never". */
     public string to_string () {
         return this == NEVER ? "never" : "ask";
     }
 
+    /** Reads the stored form; anything but "never" means {@link Marble.CloudPolicy.ASK}. */
     public static CloudPolicy from_string (string? text) {
         return text == "never" ? NEVER : ASK;
     }
 }
 
-// The person's choices about models, kept per app: which model an app asks, how it treats models that leave the computer,
-// and which of those the person has agreed to for good ("Don't ask again for this app"). Where they live, in this order:
-//  1. The model service (/orbylis/v1/prefs), which keeps them in org.orbylis.ai. A sandboxed app sees the same choices
-//     AI Settings shows; the service lets it change only its own model and agreed origins, not the policy.
-//  2. org.orbylis.ai itself (`app-models`, `cloud-policy`, `cloud-consent`), when the service is older or not running.
-//  3. A file in the app's own settings folder, when there is no such schema. It always starts from the defaults (Ask each
-//     time, nothing agreed to).
+/**
+ * The person's choices about models for one app: which model it asks, how it treats models that leave the computer, and
+ * which of those the person has agreed to for good.
+ *
+ * They are kept by the model service; failing that in org.orbylis.ai; failing that in a file in the app's own
+ * configuration folder.
+ */
 public class ModelPrefs : Object {
+    /** The app the choices are for. */
     public string app_id { get; construct; }
 
-    // The choices changed (here or in AI Settings)
+    /** The choices changed, here or in AI Settings. */
     public signal void changed ();
 
     private GLib.Settings? settings = null;
@@ -42,8 +46,13 @@ public class ModelPrefs : Object {
     private string svc_policy = "ask";
     private string svc_consent = "";
 
-    // `path` names the keyfile to use instead of anything else, for tests. `socket` names the service's socket instead of the
-    // default one (ORBYLIS_MODELS_SOCKET).
+    /**
+     * Loads an app's choices.
+     *
+     * @param app_id the app the choices are for
+     * @param path a key file to use instead of the service and settings, for tests
+     * @param socket the model service's socket, instead of the default one
+     */
     public ModelPrefs (string app_id, string? path = null, string? socket = null) {
         Object (app_id: app_id);
         if (path == null) {
@@ -69,7 +78,7 @@ public class ModelPrefs : Object {
         }
     }
 
-    // Reads the choices again (AI Settings may have changed them). Says nothing when they are the same.
+    /** Reads the choices again from the model service, when that is where they are kept. */
     public void reload () {
         if (socket != null) reload_from_service ();
     }
@@ -123,29 +132,36 @@ public class ModelPrefs : Object {
         return request ("GET", null, out reply) == 200 && apply_service_reply (reply);
     }
 
-    // The model id the person picked for this app, or null when they never did
+    /** The identifier of the model the person picked for this app, or null when they never did. */
     public string? chosen_model () {
         var m = read ("app-models", "model");
         return m == "" ? null : m;
     }
 
+    /** Remembers the model the person picked for this app. */
     public void choose_model (string model_id) {
         write ("app-models", "model", model_id);
     }
 
+    /** How this app treats models that leave the computer. */
     public CloudPolicy cloud_policy () {
         return CloudPolicy.from_string (read ("cloud-policy", "policy"));
     }
 
+    /**
+     * Sets how this app treats models that leave the computer. The model service may refuse the change from a sandboxed
+     * app.
+     */
     public void set_cloud_policy (CloudPolicy policy) {
         write ("cloud-policy", "policy", policy.to_string ());
     }
 
-    // Whether the person has agreed for good to this app using models of this origin ("cloud:anthropic", "paired:Workshop PC")
+    /** Whether the person has agreed for good to this app using models of this origin, such as "cloud:anthropic". */
     public bool consented (string origin) {
         return origin in (read ("cloud-consent", "origins") ?? "").split (",");
     }
 
+    /** Remembers that the person agreed for good to models of this origin. */
     public void remember_consent (string origin) {
         if (socket != null) {
             send ("{\"consent_add\":%s}".printf (Json.to_string (new Json.Node.alloc ().init_string (origin), false)));
@@ -156,6 +172,7 @@ public class ModelPrefs : Object {
         write ("cloud-consent", "origins", text == "" ? origin : text + "," + origin);
     }
 
+    /** Forgets every agreement remembered for this app. */
     public void forget_consent () {
         if (socket != null) {
             send ("{\"consent_clear\":true}");
@@ -164,12 +181,18 @@ public class ModelPrefs : Object {
         write ("cloud-consent", "origins", "");
     }
 
-    // Whether this app may use a model of this origin now. A model on this computer is always allowed; one that leaves it
-    // is not when the policy is "never"; with "ask" the app must show the consent sheet first unless `consented`.
+    /**
+     * Whether this app may use this model. A model on this computer is always allowed; one that leaves it is not when
+     * the policy is {@link Marble.CloudPolicy.NEVER}.
+     */
     public bool allows (ChatModel model) {
         return model.is_local || cloud_policy () != CloudPolicy.NEVER;
     }
 
+    /**
+     * Whether the consent sheet must be shown before using this model: it is allowed, leaves this computer and has not
+     * been agreed to for good.
+     */
     public bool needs_consent (ChatModel model) {
         return allows (model) && !model.is_local && !consented (model.origin);
     }

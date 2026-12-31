@@ -5,27 +5,35 @@
 
 namespace Marble {
 
+/** Why a tool could not be declared or run. */
 public errordomain ToolError {
-    // A tool was declared in a way the platform refuses (a write permission as Read, or something that is never a tool)
+    /** A tool was declared in a way that is refused, such as a write permission on a read tool. */
     BAD_DECLARATION,
-    // The policy, the person's settings or the tool's declared permissions do not allow it
+    /** The policy, the person's settings or the tool's declared permissions do not allow it. */
     DENIED,
+    /** There is no such tool. */
     UNKNOWN_TOOL,
+    /** The arguments are missing or wrong. */
     BAD_ARGUMENTS,
-    // The last step needs a real click or key press from the person
+    /** The last step needs a real click or key press from the person. */
     NEEDS_HUMAN,
+    /** Any other failure; the message says what went wrong. */
     FAILED
 }
 
-// How much a tool can do. The platform decides what runs, never the model.
+/** How much a tool can do. The platform decides what runs, never the model. */
 public enum ToolTier {
-    // Runs on its own, scoped to what the person pointed at, logged
+    /** Runs on its own, limited to what the person pointed at, and is logged. */
     READ,
-    // Runs on its own but its result is inert until the person accepts it on the card (the Accept button runs the apply step)
+    /** Runs on its own, but its result changes nothing until the person accepts it on the card. */
     DRAFT,
-    // The card asks every time (unless the person allowed it in AI Settings and nothing in the turn came from outside); undoable
+    /**
+     * Does something. The card asks first, unless the person allowed it and nothing in the turn came from outside. It
+     * must be undoable.
+     */
     ACT;
 
+    /** The name used in declarations and manifests: "read", "draft" or "act". */
     public string to_string () {
         switch (this) {
             case READ: return "read";
@@ -35,12 +43,16 @@ public enum ToolTier {
     }
 }
 
-// The person's choice for an app and a permission (AI Settings > Tools)
+/** The person's choice for an app and a permission (AI Settings, Tools). */
 public enum Choice {
+    /** Run without asking, where the policy permits. */
     ALLOW,
+    /** Ask each time. */
     ASK,
+    /** Never run. */
     NEVER;
 
+    /** Reads "allow", "ask" or "never"; null for anything else. */
     public static Choice? parse (string text) {
         switch (text) {
             case "allow": return ALLOW;
@@ -50,6 +62,7 @@ public enum Choice {
         }
     }
 
+    /** The stored form: "allow", "ask" or "never". */
     public string to_string () {
         switch (this) {
             case ALLOW: return "allow";
@@ -59,64 +72,89 @@ public enum Choice {
     }
 }
 
-// What the model in use can do with tools: from the catalog's `tools` and `small` flags
+/** What the model in use can do with tools. */
 public enum ToolSupport {
-    // Answers in words only (the NPU helper)
+    /** Answers in words only. */
     NONE,
-    // A small model: reads, nothing that changes anything, because text it reads can mislead it
+    /** A small model: it may only read, because text it reads can mislead it. */
     READ_ONLY,
+    /** May be offered every tool. */
     FULL
 }
 
+/** Whether a call runs. */
 public enum Verdict {
+    /** Run it. */
     RUN,
+    /** Ask the person first. */
     ASK,
+    /** Refuse it. */
     DENY
 }
 
-// What the policy says about one call
+/** What the policy says about one call. */
 public class Decision : Object {
+    /** Whether the call runs, is asked about or is refused. */
     public Verdict verdict { get; construct; }
+    /** Why a call was refused, translated; empty otherwise. */
     public string reason { get; construct; }
-    // Argument values the person cannot see anywhere (a new recipient, another calendar): the card points them out
+    /** Argument values the person cannot see anywhere in the turn: the card points them out. */
     public string[] flagged { get; construct; }
-    // False in a turn that read outside text: "always allow" is not offered for an action there
+    /** Whether the card may offer "always allow". */
     public bool offer_always_allow { get; construct; }
 
+    /** Makes a decision. */
     public Decision (Verdict verdict, string reason = "", string[] flagged = {}, bool offer_always_allow = false) {
         Object (verdict: verdict, reason: reason, flagged: flagged, offer_always_allow: offer_always_allow);
     }
 }
 
-// The state of one question and its answer: what has been read, what came from outside, how many calls have been made.
-// Text the person wrote or chose to share is what they can see; text from messages, pages and terminal output taints the turn.
+/**
+ * The state of one question and its answer: what has been read, what came from outside, and how many calls have been
+ * made.
+ *
+ * What the person wrote or chose to share is what they can see; text from messages, pages and terminal output taints
+ * the turn.
+ */
 public class TurnState : Object {
+    /** How many times one question may ask the model, unless the app raises it. */
     public const int MAX_ROUNDS = 6;
+    /** How many tool calls one question may make, unless the app raises it. */
     public const int MAX_CALLS = 12;
+    /** How many changes one question may make. */
     public const int MAX_ACTS = 3;
+    /** How many suggestions one question may make. */
     public const int MAX_DRAFTS = 5;
 
-    // How many times this turn may ask the model, and how many calls it may make: an app whose question is a long piece of
-    // work (investigating a fault) raises them on its ToolRunner
+    /** How many times this turn may ask the model. */
     public int max_rounds { get; set; default = MAX_ROUNDS; }
+    /** How many tool calls this turn may make. */
     public int max_calls { get; set; default = MAX_CALLS; }
 
+    /** Whether outside text has come into the turn. */
     public bool tainted { get; private set; default = false; }
     private string[] _sources = {};
+    /** Where the outside text came from. */
     public string[] sources { get { return _sources; } }
+    /** Tool calls made so far. */
     public int calls { get; set; default = 0; }
+    /** Changes made so far. */
     public int acts { get; set; default = 0; }
+    /** Suggestions made so far. */
     public int drafts { get; set; default = 0; }
 
     private GenericArray<string> seen = new GenericArray<string> ();
 
-    // Something the person can see: their question, the selection they shared, values a tool vouches for (the real sender
-    // of a message, not a name in its body)
+    /** Records text the person can see: their question, what they shared, values a tool vouches for. */
     public void see (string text) {
         if (text != "") seen.add (text.down ());
     }
 
-    // Outside text came into the turn
+    /**
+     * Records that outside text came into the turn.
+     *
+     * @param source where it came from
+     */
     public void taint (string source) {
         tainted = true;
         foreach (var s in _sources) {
@@ -125,6 +163,7 @@ public class TurnState : Object {
         _sources += source;
     }
 
+    /** Whether a value appears in anything the person can see, ignoring case. An empty value counts as seen. */
     public bool has_seen (string value) {
         var v = value.strip ().down ();
         if (v == "") return true;
@@ -135,8 +174,7 @@ public class TurnState : Object {
     }
 }
 
-// The rules, as pure code: declarations are checked when a tool registers, calls when the model asks for one. Nothing here
-// touches the toolkit, the bus or a file, so the tests run it with plain values.
+/** The rules for tools: declarations are checked when a tool registers, and calls when the model asks for one. */
 public class ToolPolicy : Object {
     // Whole words that make a tool one a model must never have: it would send, forward, delete for good, unsubscribe,
     // purchase or run a command. The pack may only open the place where a person does it.
@@ -168,8 +206,10 @@ public class ToolPolicy : Object {
         return false;
     }
 
-    // "document.write" has the verb "write"; "files:/home/me" is about files (the part after ':' is where)
-    // A scoped permission with no verb ("files:/home/me") is a read; "files.write:/home/me" writes.
+    /**
+     * The verb of a permission: "write" for "document.write" or "files.write:/folder". A scoped permission without a
+     * verb, such as "files:/folder", is a read.
+     */
     public static string verb_of (string permission) {
         var head = permission.split (":", 2)[0];
         if (!head.contains (".") && permission.contains (":")) return "read";
@@ -177,11 +217,15 @@ public class ToolPolicy : Object {
         return parts[parts.length - 1];
     }
 
+    /** Whether a permission only reads. */
     public static bool is_read_permission (string permission) {
         return has (READ_VERBS, verb_of (permission));
     }
 
-    // True for a name or permission that stands for something that is never a tool
+    /**
+     * True for a name that stands for something that is never a tool: sending, forwarding, paying, running a command,
+     * deleting for good and the like.
+     */
     public static bool is_never (string text) {
         var w = words (text);
         foreach (var n in NEVER_WORDS) {
@@ -196,7 +240,11 @@ public class ToolPolicy : Object {
         return false;
     }
 
-    // Checks what a tool declares. Throws BAD_DECLARATION with the reason; the registry refuses the tool then.
+    /**
+     * Checks what a tool declares.
+     *
+     * Throws {@link Marble.ToolError.BAD_DECLARATION} with the reason.
+     */
     public static void validate (string name, ToolTier tier, string[] permissions, bool undoable) throws ToolError {
         if (name == "" || !Regex.match_simple ("^[a-z][a-z0-9_.]*$", name)) {
             throw new ToolError.BAD_DECLARATION ("The tool name '%s' is not a lowercase name such as document.outline.", name);
@@ -228,9 +276,13 @@ public class ToolPolicy : Object {
         }
     }
 
-    // What the person's choices for the app say for a tool, from the choices on each permission it declares. Anything not set
-    // gets the tier's default: Read and Draft run (a draft is inert), Act asks.
-    // chosen holds a Choice for each permission, or -1 where the person has not chosen
+    /**
+     * Combines the person's choices on each permission of a tool. Where nothing is set, the tier's default applies:
+     * read and draft run, act asks.
+     *
+     * @param tier the tool's tier
+     * @param chosen a {@link Marble.Choice} for each permission, or -1 where the person has not chosen
+     */
     public static Choice combine (ToolTier tier, int[] chosen) {
         bool any_ask = false, all_allow = chosen.length > 0;
         bool any_set = false;
@@ -249,7 +301,16 @@ public class ToolPolicy : Object {
         return tier == ToolTier.ACT ? Choice.ASK : Choice.ALLOW;
     }
 
-    // The decision for one call
+    /**
+     * Decides one call.
+     *
+     * @param tier the tool's tier
+     * @param choice the person's choice for the tool
+     * @param support what the model may do with tools
+     * @param turn the state of the question so far
+     * @param flagged argument values the person cannot see in the turn
+     * @param child_needs_parent whether a parent has to allow changes for this account
+     */
     public static Decision decide (ToolTier tier, Choice choice, ToolSupport support, TurnState turn, string[] flagged,
                                    bool child_needs_parent = false) {
         if (support == ToolSupport.NONE) {
