@@ -22,6 +22,9 @@ private const string TOKYO_TAB_CSS = """
         color: alpha(@text_color, 0.45);
     }
     tabbar.marble-tabs tabbox > separator { background: @tokyo_line; box-shadow: none; }
+    tabbar.marble-tabs tab button.tab-close-button { border-radius: 0; }
+    tabbar.marble-tabs tab button.tab-close-button:hover { background: alpha(@tokyo_dim, 0.08); }
+    tabbar.marble-tabs tab button.tab-close-button:active { background: alpha(@tokyo_dim, 0.22); }
 """;
 
 // Granite and libadwaita leave a file manager's tabs unstyled: the colours are ours, the geometry does not follow
@@ -62,11 +65,10 @@ private const string TAB_CSS = """
     }
     tabbar.marble-tabs tab button.tab-close-button {
         min-width: 16px; min-height: 16px; padding: 4px; margin: 0 2px;
-        background: none; box-shadow: none; border: none; border-radius: 9999px;
+        background: none; box-shadow: none; border: none; border-radius: 6px;
     }
-    /* The close button answers the pointer as the window's own does */
-    tabbar.marble-tabs tab button.tab-close-button:hover { background: alpha(currentColor, 0.15); }
-    tabbar.marble-tabs tab button.tab-close-button:active { background: alpha(currentColor, 0.3); }
+    /* As the window's own close button: a press shows, the pointer only under Tokyo */
+    tabbar.marble-tabs tab button.tab-close-button:active { background: alpha(currentColor, 0.15); }
     /* The title's room on the side away from the close button; libadwaita gives it 4 pixels more */
     tabbar.marble-tabs.marble-close-end tab { padding-left: 6px; }
     tabbar.marble-tabs.marble-close-start tab { padding-right: 6px; }

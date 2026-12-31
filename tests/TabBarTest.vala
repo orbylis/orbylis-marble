@@ -259,9 +259,18 @@ private Bytes pixels_of (Gtk.Window window, Gtk.Widget widget) {
     return downloader.download_bytes (out stride);
 }
 
-// The close button shows the pointer over it, and a press
-private void test_close_states () {
+// As the window's close button does: the close button shows a press, and under Tokyo the pointer over it
+private void test_close_states (bool tokyo) {
     var f = new Fixture (Marble.TabStyle.LINED);
+    var colors = new Gtk.CssProvider ();
+    colors.load_from_string (
+        "@define-color tokyo_dim #000000; @define-color tokyo_line #888888; @define-color tokyo_side #ffffff;" +
+        "@define-color text_color #000000;");
+    Gtk.StyleContext.add_provider_for_display (f.window.get_display (), colors, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+    var theme = f.settings.gtk_theme_name;
+    if (tokyo) {
+        f.settings.gtk_theme_name = "test-tokyo";
+    }
     f.view.selected_page = f.add ("one");
     wait ();
     var close = part_of (f.tab ("one"), "button", "tab-close-button");
@@ -270,11 +279,14 @@ private void test_close_states () {
 
     close.set_state_flags (Gtk.StateFlags.PRELIGHT, false);
     wait ();
-    var over = pixels_of (f.window, close);
-    assert_true (rest.compare (over) != 0);
+    assert_true ((rest.compare (pixels_of (f.window, close)) != 0) == tokyo);
+    close.unset_state_flags (Gtk.StateFlags.PRELIGHT);
     close.set_state_flags (Gtk.StateFlags.ACTIVE, false);
     wait ();
-    assert_true (over.compare (pixels_of (f.window, close)) != 0);
+    assert_true (rest.compare (pixels_of (f.window, close)) != 0);
+
+    f.settings.gtk_theme_name = theme;
+    Gtk.StyleContext.remove_provider_for_display (f.window.get_display (), colors);
 }
 
 public int main (string[] args) {
@@ -302,7 +314,8 @@ public int main (string[] args) {
     Test.add_func ("/tab-bar/room/lined/close-left", () => test_room (Marble.TabStyle.LINED, CLOSE_LEFT));
     Test.add_func ("/tab-bar/live-change/plain", () => test_live_change (Marble.TabStyle.PLAIN));
     Test.add_func ("/tab-bar/live-change/lined", () => test_live_change (Marble.TabStyle.LINED));
-    Test.add_func ("/tab-bar/close-states", test_close_states);
+    Test.add_func ("/tab-bar/close-states/tokyo", () => test_close_states (true));
+    Test.add_func ("/tab-bar/close-states/plain", () => test_close_states (false));
     Test.add_func ("/tab-bar/pinned/plain", () => test_pinned (Marble.TabStyle.PLAIN, CLOSE_RIGHT));
     Test.add_func ("/tab-bar/pinned/lined", () => test_pinned (Marble.TabStyle.LINED, CLOSE_RIGHT));
     Test.add_func ("/tab-bar/pinned/lined-close-left", () => test_pinned (Marble.TabStyle.LINED, CLOSE_LEFT));
