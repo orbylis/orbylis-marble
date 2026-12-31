@@ -15,7 +15,7 @@ add_project_arguments('-DGETTEXT_PACKAGE="orbylis-marble"', '-DG_LOG_DOMAIN="Mar
 pkg = import('pkgconfig')
 
 # The widget source shared by every toolkit build
-widget_sources = files('widgets/AskPanel.vala', 'widgets/ToolCard.vala', 'widgets/ModelPicker.vala', 'widgets/ConsentSheet.vala', 'widgets/InstallView.vala')
+widget_sources = files('widgets/AskExport.vala', 'widgets/AskPanel.vala', 'widgets/ToolCard.vala', 'widgets/ModelPicker.vala', 'widgets/ConsentSheet.vala', 'widgets/InstallView.vala')
 
 install_data('tools/check-no-app-actions', 'tools/marble-lint-test', install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
 

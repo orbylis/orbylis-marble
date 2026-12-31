@@ -43,6 +43,7 @@ public class ToolCard : Gtk.Box {
      */
     public ToolCard (PendingCall call, HumanGate gate, ToolSettings settings, string app_id) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 6, call: call, gate: gate, settings: settings, app_id: app_id);
+        AskPanel.load_style ();
         AskPanel.css (this, "marble-card");
         AskPanel.css (this, "marble-card-" + call.tool.tier.to_string ());
 

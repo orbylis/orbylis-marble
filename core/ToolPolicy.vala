@@ -136,6 +136,14 @@ public class TurnState : Object {
     private string[] _sources = {};
     /** Where the outside text came from. */
     public string[] sources { get { return _sources; } }
+    /** Whether the person's own data (mail, files, the calendar, what an app shared) has come into the turn. */
+    public bool holds_private { get; private set; default = false; }
+
+    /** Records that the person's own data came into the turn. */
+    public void hold_private () {
+        holds_private = true;
+    }
+
     /** Tool calls made so far. */
     public int calls { get; set; default = 0; }
     /** Changes made so far. */
@@ -181,6 +189,22 @@ public class ToolPolicy : Object {
     private const string[] NEVER_WORDS = { "send", "forward", "unsubscribe", "purchase", "buy", "pay", "execute", "exec", "run", "sudo" };
     private const string[] READ_VERBS = { "read", "list", "search", "find", "outline", "get" };
     private const string[] FOR_GOOD = { "permanent", "permanently", "forever", "shred", "wipe", "purge", "empty" };
+
+    // What a permission is about when it is the person's own data
+    private const string[] PRIVATE_DOMAINS = { "mail", "calendar", "tasks", "files", "document", "selection", "context",
+                                               "terminal", "page" };
+
+    private static string domain_of (string permission) {
+        return permission.split (":", 2)[0].split (".", 2)[0];
+    }
+
+    /** Whether any of the permissions reaches the person's own data. */
+    public static bool touches_private (string[] permissions) {
+        foreach (var p in permissions) {
+            if (has (PRIVATE_DOMAINS, domain_of (p))) return true;
+        }
+        return false;
+    }
 
     private static string[] words (string text) {
         string[] result = {};
@@ -245,7 +269,8 @@ public class ToolPolicy : Object {
      *
      * Throws {@link Marble.ToolError.BAD_DECLARATION} with the reason.
      */
-    public static void validate (string name, ToolTier tier, string[] permissions, bool undoable) throws ToolError {
+    public static void validate (string name, ToolTier tier, string[] permissions, bool undoable,
+                                 bool immediate = false) throws ToolError {
         if (name == "" || !Regex.match_simple ("^[a-z][a-z0-9_.]*$", name)) {
             throw new ToolError.BAD_DECLARATION ("The tool name '%s' is not a lowercase name such as document.outline.", name);
         }
@@ -256,7 +281,8 @@ public class ToolPolicy : Object {
             throw new ToolError.BAD_DECLARATION ("%s declares no permissions.", name);
         }
         foreach (var p in permissions) {
-            if (p == "" || !Regex.match_simple ("^[a-z][a-z0-9_.-]*(:[^\\s]+)?$", p)) {
+            // A folder's name may hold spaces; other scopes do not
+            if (p == "" || !Regex.match_simple ("^(files(\\.write)?:/.*|[a-z][a-z0-9_.-]*(:[^\\s]+)?)$", p)) {
                 throw new ToolError.BAD_DECLARATION ("%s declares the permission '%s', which is not a name such as mail.read or files:/folder.", name, p);
             }
             if (is_never (p.split (":", 2)[0])) {
@@ -271,19 +297,31 @@ public class ToolPolicy : Object {
                 throw new ToolError.BAD_DECLARATION ("%s declares network, which only an Act tool may.", name);
             }
         }
-        if (tier == ToolTier.ACT && !undoable) {
+        if (immediate) {
+            if (tier != ToolTier.ACT) {
+                throw new ToolError.BAD_DECLARATION ("%s is immediate, which only an Act tool may be.", name);
+            }
+            // Immediate is for the sound, the player, opening things: a change to data always asks
+            foreach (var p in permissions) {
+                if (!is_read_permission (p) && (touches_private ({ p }) || domain_of (p) == "settings")) {
+                    throw new ToolError.BAD_DECLARATION ("%s declares %s, which changes data, so it cannot be immediate.", name, p);
+                }
+            }
+        }
+        // What is immediate and changes no data may have nothing to take back, such as locking the screen
+        if (tier == ToolTier.ACT && !undoable && !immediate) {
             throw new ToolError.BAD_DECLARATION ("%s is an Act tool and has no way to undo it.", name);
         }
     }
 
     /**
      * Combines the person's choices on each permission of a tool. Where nothing is set, the tier's default applies:
-     * read and draft run, act asks.
+     * read and draft run, act asks unless the tool is immediate.
      *
      * @param tier the tool's tier
      * @param chosen a {@link Marble.Choice} for each permission, or -1 where the person has not chosen
      */
-    public static Choice combine (ToolTier tier, int[] chosen) {
+    public static Choice combine (ToolTier tier, int[] chosen, bool immediate = false) {
         bool any_ask = false, all_allow = chosen.length > 0;
         bool any_set = false;
         foreach (var c in chosen) {
@@ -298,7 +336,7 @@ public class ToolPolicy : Object {
         }
         if (any_ask) return Choice.ASK;
         if (any_set && all_allow) return Choice.ALLOW;
-        return tier == ToolTier.ACT ? Choice.ASK : Choice.ALLOW;
+        return tier == ToolTier.ACT && !immediate ? Choice.ASK : Choice.ALLOW;
     }
 
     /**
@@ -310,9 +348,13 @@ public class ToolPolicy : Object {
      * @param turn the state of the question so far
      * @param flagged argument values the person cannot see in the turn
      * @param child_needs_parent whether a parent has to allow changes for this account
+     * @param immediate whether the tool acts without a card (see {@link Marble.Tool.immediate})
+     * @param network whether the call sends words away from this computer
+     * @param undoable whether the call can be taken back
      */
     public static Decision decide (ToolTier tier, Choice choice, ToolSupport support, TurnState turn, string[] flagged,
-                                   bool child_needs_parent = false) {
+                                   bool child_needs_parent = false, bool immediate = false, bool network = false,
+                                   bool undoable = true) {
         if (support == ToolSupport.NONE) {
             return new Decision (Verdict.DENY, _("This model answers in words only."));
         }
@@ -325,13 +367,13 @@ public class ToolPolicy : Object {
         if (turn.calls >= turn.max_calls) {
             return new Decision (Verdict.DENY, _("That is as many steps as one question may take."));
         }
-        if (tier == ToolTier.ACT && turn.acts >= TurnState.MAX_ACTS) {
+        if (tier == ToolTier.ACT && !immediate && turn.acts >= TurnState.MAX_ACTS) {
             return new Decision (Verdict.DENY, _("That is as many changes as one question may make."));
         }
         if (tier == ToolTier.DRAFT && turn.drafts >= TurnState.MAX_DRAFTS) {
             return new Decision (Verdict.DENY, _("That is as many suggestions as one question may make."));
         }
-        if (tier == ToolTier.ACT && child_needs_parent) {
+        if (tier == ToolTier.ACT && !immediate && child_needs_parent) {
             return new Decision (Verdict.DENY, _("A parent has to allow this."));
         }
         switch (tier) {
@@ -341,6 +383,13 @@ public class ToolPolicy : Object {
                 // A draft is inert, so it runs; the card says what is new in it
                 return new Decision (Verdict.RUN, "", flagged);
             default:
+                if (immediate) {
+                    // It asks only when the person said to, when something in the call is new, when private data could
+                    // leave with it, or when it cannot be taken back and outside text may have asked for it
+                    var ask = choice == Choice.ASK || flagged.length > 0 || (network && turn.holds_private)
+                        || (!undoable && turn.tainted);
+                    return new Decision (ask ? Verdict.ASK : Verdict.RUN, "", flagged, !turn.tainted && flagged.length == 0);
+                }
                 // Allowed in AI Settings only counts when nothing in this turn came from outside and nothing in the call is new
                 var pre = choice == Choice.ALLOW && !turn.tainted && flagged.length == 0;
                 // "Always allow" is never offered where outside text steered the turn or the call holds something new: a standing

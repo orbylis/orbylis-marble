@@ -34,9 +34,31 @@ public interface FilesProvider : Object {
     public abstract async void restore (string original_path) throws Error;
 }
 
+/** What to look for with files.search. Every part that is set has to fit. */
+public class FileQuery : Object {
+    /** Part of the file's name. */
+    public string name { get; set; default = ""; }
+    /** Words inside the file. */
+    public string words { get; set; default = ""; }
+    /** "document", "image", "audio", "video" or "folder"; empty for any. */
+    public string kind { get; set; default = ""; }
+    /** Only below this folder; empty for every granted one. */
+    public string folder { get; set; default = ""; }
+    /** Changed on or after this day, as YYYY-MM-DD; empty for any. */
+    public string after { get; set; default = ""; }
+    /** Changed before this day, as YYYY-MM-DD; empty for any. */
+    public string before { get; set; default = ""; }
+}
+
+/** A {@link Marble.FilesProvider} that can also search, usually through the desktop's file index. */
+public interface FilesSearcher : Object {
+    /** A line for each file found in the granted folders, with its full path. */
+    public abstract async string search (FileQuery query, Cancellable? cancel = null) throws Error;
+}
+
 /**
- * Tools on the person's granted folders: files.list and files.read read; files.rename, files.move and files.trash act
- * and can be undone.
+ * Tools on the person's granted folders: files.list, files.read and files.search read; files.rename, files.move and
+ * files.trash act and can be undone. files.search is only there when the provider is a {@link Marble.FilesSearcher}.
  *
  * No tool deletes for good, and a file outside the granted folders cannot be named.
  */
@@ -46,6 +68,15 @@ public class FilesPack : ToolPack {
     public string[] folders { get; construct; }
     /** When set, provided for every folder's permissions as the tools are registered. */
     public FilesProvider? provider { get; set; default = null; }
+    /** Names of tools this app does not offer; they are not registered. */
+    public string[] exclude { get; set; default = {}; }
+
+    private void add (ToolRegistry registry, Tool tool) throws ToolError {
+        foreach (var e in exclude) {
+            if (e == tool.name) return;
+        }
+        registry.add (tool);
+    }
 
     /** Makes the pack for the granted folders. */
     public FilesPack (string[] folders) {
@@ -69,11 +100,20 @@ public class FilesPack : ToolPack {
         var path_schema = "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}";
         var list = new FilesTool ("files.list", "List the files and folders in one of the person's folders.", folder_schema, ToolTier.READ, reads);
         list.taint_source = "the file names";
-        registry.add (list);
+        add (registry, list);
+        if (provider is FilesSearcher) {
+            var search = new FilesTool ("files.search",
+                "Find the person's files by part of the name, words inside them, kind and when they were last changed. Give at least one. Returns full paths.",
+                "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"words\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\",\"enum\":[\"document\",\"image\",\"audio\",\"video\",\"folder\"]},\"folder\":{\"type\":\"string\"},\"modified_after\":{\"type\":\"string\",\"description\":\"YYYY-MM-DD\"},\"modified_before\":{\"type\":\"string\",\"description\":\"YYYY-MM-DD\"}}}",
+                ToolTier.READ, reads);
+            // Names and words from files are outside text: a download may be written to mislead
+            search.taint_source = "your files";
+            add (registry, search);
+        }
         var read = new FilesTool ("files.read", "Read the text of a text file in one of the person's folders.", path_schema, ToolTier.READ, reads);
         read.taint_source = "a file";
-        registry.add (read);
-        registry.add (new FilesTool ("files.rename", "Give a file another name in the same folder.",
+        add (registry, read);
+        add (registry, new FilesTool ("files.rename", "Give a file another name in the same folder.",
             "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"new_name\":{\"type\":\"string\"}},\"required\":[\"path\",\"new_name\"]}",
             ToolTier.ACT, writes));
         var move = new FilesTool ("files.move", "Move a file into another folder. Nothing is replaced.",
@@ -81,8 +121,8 @@ public class FilesPack : ToolPack {
             ToolTier.ACT, writes);
         // Where a file goes is something the person must be able to see in what they asked
         move.watched = { "folder" };
-        registry.add (move);
-        registry.add (new FilesTool ("files.trash", "Move a file to the trash. The person can put it back.", path_schema, ToolTier.ACT, writes));
+        add (registry, move);
+        add (registry, new FilesTool ("files.trash", "Move a file to the trash. The person can put it back.", path_schema, ToolTier.ACT, writes));
     }
 }
 
@@ -129,6 +169,8 @@ class FilesTool : Tool {
 
     public override async ToolResult execute (ToolContext ctx, Json.Object args) throws Error {
         switch (name) {
+            case "files.search":
+                return new ToolResult (yield search (ctx, args));
             case "files.list":
                 var folder = clean_path (args, "folder");
                 return new ToolResult (yield provider (ctx, folder, false).list (folder));
@@ -155,6 +197,35 @@ class FilesTool : Tool {
                 yield provider (ctx, path, true).trash (path);
                 return done (path, "", "Moved %s to the trash.".printf (Path.get_basename (path)));
         }
+    }
+
+    private async string search (ToolContext ctx, Json.Object args) throws Error {
+        var query = new FileQuery () {
+            name = optional (args, "name"), words = optional (args, "words"), kind = optional (args, "kind"),
+            after = day (args, "modified_after"), before = day (args, "modified_before")
+        };
+        if (optional (args, "folder") != "") query.folder = clean_path (args, "folder");
+        if (query.name == "" && query.words == "" && query.kind == "" && query.after == "" && query.before == "") {
+            throw new ToolError.BAD_ARGUMENTS ("Say what to look for: name, words, kind or a date");
+        }
+        // The folders the tool declared stand for where it may look; a named folder must be inside one of them
+        var declared = permissions[0].substring ("files:".length);
+        var found = ctx.capability ("files:" + (query.folder != "" ? query.folder : declared)) as FilesSearcher;
+        if (found == null) throw new ToolError.FAILED ("This app cannot search files.");
+        return yield found.search (query, ctx.cancel);
+    }
+
+    private static string optional (Json.Object a, string key) {
+        if (!a.has_member (key) || a.get_member (key).get_value_type () != typeof (string)) return "";
+        return a.get_string_member (key).strip ();
+    }
+
+    private static string day (Json.Object a, string key) throws ToolError {
+        var value = optional (a, key);
+        if (value != "" && !Regex.match_simple ("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", value)) {
+            throw new ToolError.BAD_ARGUMENTS ("%s is a day, as YYYY-MM-DD".printf (key));
+        }
+        return value;
     }
 
     private static ToolResult done (string before, string after, string text) {
@@ -185,6 +256,7 @@ class FilesTool : Tool {
     public override string describe (Json.Object args) {
         string path = args.has_member ("path") && args.get_member ("path").get_value_type () == typeof (string) ? Path.get_basename (args.get_string_member ("path")) : "";
         switch (name) {
+            case "files.search": return _("Search your files");
             case "files.list": return _("Look at the files in %s").printf (args.has_member ("folder") ? args.get_string_member ("folder") : "");
             case "files.read": return _("Read %s").printf (path);
             case "files.rename": return _("Rename %s to %s").printf (path, args.has_member ("new_name") ? args.get_string_member ("new_name") : "");
@@ -215,6 +287,11 @@ public class GioFiles : Object, FilesProvider {
             if (norm != null && (path == norm || path.has_prefix (norm + "/"))) return true;
         }
         return false;
+    }
+
+    /** The real path of a file that exists, links resolved; an error when it is outside the granted folders. */
+    public string resolve (string path) throws Error {
+        return checked (path);
     }
 
     // The real path, links resolved, which must lie in a granted folder. A file that does not exist yet is judged by its folder.
@@ -264,7 +341,7 @@ public class GioFiles : Object, FilesProvider {
         return lines.length == 0 ? "The folder is empty." : string.joinv ("\n", lines.data);
     }
 
-    public async string read (string path, int max_chars) throws Error {
+    public virtual async string read (string path, int max_chars) throws Error {
         var file = File.new_for_path (checked (path));
         var info = yield file.query_info_async ("standard::content-type,standard::size,standard::type", FileQueryInfoFlags.NONE, Priority.DEFAULT);
         if (info.get_file_type () != FileType.REGULAR) throw new IOError.NOT_REGULAR_FILE ("That is not a file.");

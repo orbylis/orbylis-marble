@@ -235,6 +235,124 @@ Marble.ToolRegistry make_registry (Mailbox box) {
     return registry;
 }
 
+// ---- immediate tools ----
+
+Marble.Verdict immediate (Marble.TurnState turn, bool network, bool undoable, string[] flagged = {},
+                          Marble.Choice choice = Marble.Choice.ALLOW) {
+    return Marble.ToolPolicy.decide (Marble.ToolTier.ACT, choice, Marble.ToolSupport.FULL, turn, flagged, true, true, network,
+                                     undoable).verdict;
+}
+
+void test_immediate () {
+    try {
+        Marble.ToolPolicy.validate ("audio.set_volume", Marble.ToolTier.ACT, { "audio.write" }, true, true);
+        Marble.ToolPolicy.validate ("session.lock", Marble.ToolTier.ACT, { "session.write" }, false, true);
+        Marble.ToolPolicy.validate ("web.search", Marble.ToolTier.ACT, { "network" }, false, true);
+    } catch (Error e) {
+        check (false, "an immediate tool was refused: " + e.message);
+    }
+    foreach (var p in new string[] { "mail.write", "calendar.write", "tasks.write", "document.write", "files.write:/home/me",
+                                     "settings.write" }) {
+        try {
+            Marble.ToolPolicy.validate ("x.change", Marble.ToolTier.ACT, { p }, true, true);
+            check (false, p + " was allowed to be immediate");
+        } catch (Error e) {
+        }
+    }
+    try {
+        Marble.ToolPolicy.validate ("x.look", Marble.ToolTier.READ, { "audio.read" }, false, true);
+        check (false, "an immediate read tool");
+    } catch (Error e) {
+    }
+    check (Marble.ToolPolicy.combine (Marble.ToolTier.ACT, { -1 }, true) == Marble.Choice.ALLOW, "immediate default is allow");
+    check (Marble.ToolPolicy.combine (Marble.ToolTier.ACT, { 1 }, true) == Marble.Choice.ASK, "the person can make it ask");
+
+    // decide () is given a child that needs a parent throughout: immediate tools change no data, so that is not asked
+    var plain = new Marble.TurnState ();
+    check (immediate (plain, false, true) == Marble.Verdict.RUN, "an immediate act runs");
+    check (immediate (plain, false, false) == Marble.Verdict.RUN, "lock runs in a plain turn");
+    check (immediate (plain, false, true, {}, Marble.Choice.ASK) == Marble.Verdict.ASK, "chosen ask asks");
+    check (immediate (plain, false, true, { "/etc/passwd" }) == Marble.Verdict.ASK, "a new value asks");
+    var busy = new Marble.TurnState () { acts = Marble.TurnState.MAX_ACTS };
+    check (immediate (busy, false, true) == Marble.Verdict.RUN, "immediate acts are outside the cap on changes");
+
+    var web = new Marble.TurnState ();
+    web.taint ("the web");
+    check (immediate (web, true, false) == Marble.Verdict.ASK, "no undo after outside text asks");
+    check (immediate (web, false, true) == Marble.Verdict.RUN, "volume after outside text runs");
+    var private_turn = new Marble.TurnState ();
+    private_turn.hold_private ();
+    check (immediate (private_turn, true, true) == Marble.Verdict.ASK, "the network after private data asks");
+    check (Marble.ToolPolicy.touches_private ({ "mail.read" }) && Marble.ToolPolicy.touches_private ({ "files:/home/me" })
+           && !Marble.ToolPolicy.touches_private ({ "network", "audio.write" }), "what is private");
+}
+
+async void run_history_tests () throws Error {
+    var client = new Marble.ModelsClient (Environment.get_variable ("MODELS_SOCKET"));
+    var model = yield client.find_chat_model ();
+    var runner = new Marble.ToolRunner (client, make_registry (new Mailbox ()), "com.example.Mail", new Marble.ToolSettings ());
+    runner.log_func = (app, tool, title) => {};
+
+    // Without history each question starts empty
+    yield runner.run (model, "Be brief.", "first", "", null);
+    yield runner.run (model, "Be brief.", "second", "", null);
+    check (last_roles () == "system,user", "a question carried history: " + last_roles ());
+
+    runner.keep_history = true;
+    yield runner.run (model, "Be brief.", "first", "", null);
+    yield runner.run (model, "Be brief.", "second", "", null);
+    check (last_roles () == "system,user,assistant,user", "history was not sent: " + last_roles ());
+    check (!runner.history_holds_private, "plain words are not private data");
+
+    for (var i = 0; i < Marble.ToolRunner.MAX_HISTORY_TURNS + 3; i++) yield runner.run (model, null, "again %d".printf (i), "", null);
+    var users = 0;
+    foreach (var role in last_roles ().split (",")) {
+        if (role == "user") users++;
+    }
+    check (users == Marble.ToolRunner.MAX_HISTORY_TURNS + 1, "history was not trimmed: %d questions".printf (users));
+
+    runner.forget ();
+    yield runner.run (model, null, "new", "", null);
+    check (last_roles () == "system,user", "forget kept something: " + last_roles ());
+
+    // Outside text from an earlier question still counts: the model still has it
+    runner.forget ();
+    runner.card.connect ((call) => {
+        call.changed.connect (() => {
+            if (call.state == Marble.CallState.ASKING) Idle.add (() => { call.reject (); return Source.REMOVE; });
+        });
+    });
+    yield runner.run (model, null, "Summarize my newest message", "", null);
+    check (runner.history_holds_private, "mail read in a conversation was not counted");
+    yield runner.run (model, null, "and now?", "", null);
+    check (runner.turn.tainted && runner.turn.holds_private, "the next question forgot the outside text");
+
+    // One call at a time, for an agent
+    var box = new Mailbox ();
+    var one = new Marble.ToolRunner (client, make_registry (box), "com.example.Mail", new Marble.ToolSettings ());
+    one.log_func = (app, tool, title) => {};
+    one.begin_turn ("read it");
+    var text = yield one.call_tool ("mail.read_message", "{\"id\":\"1\"}");
+    check (text.has_prefix ("<outside-text source=\"mail\">") && one.turn.tainted, "a single call was not wrapped: " + text);
+    check ((yield one.call_tool ("mail.nothing", "{}")).has_prefix ("There is no tool"), "an unknown tool");
+}
+
+// The roles of the last request the stand-in service saw
+string last_roles () {
+    string sent = "";
+    var parser = new Json.Parser ();
+    try {
+        FileUtils.get_contents (Environment.get_variable ("MODELS_LOG"), out sent);
+        var requests = sent.strip ().split ("\n");
+        parser.load_from_data (requests[requests.length - 1]);
+    } catch (Error e) {
+        return e.message;
+    }
+    string[] roles = {};
+    foreach (var r in parser.get_root ().get_object ().get_array_member ("roles").get_elements ()) roles += r.get_string ();
+    return string.joinv (",", roles);
+}
+
 async void run_runner_tests (MainLoop loop) {
     var client = new Marble.ModelsClient (Environment.get_variable ("MODELS_SOCKET"));
     var text_client = new Marble.ModelsClient (Environment.get_variable ("MODELS_TEXT_SOCKET"));
@@ -426,6 +544,7 @@ async void run_runner_tests (MainLoop loop) {
         yield small_runner.run (text_model, null, "Read my mail", "", null);
         // A tool call made up for a text model's draft is refused when the support says none
         // is not reachable through run (); the policy test above covers it
+        yield run_history_tests ();
     } catch (Error e) {
         check (false, "runner tests: " + e.message);
     }
@@ -435,6 +554,7 @@ async void run_runner_tests (MainLoop loop) {
 int main () {
     test_declarations ();
     test_decisions ();
+    test_immediate ();
     test_gate_and_registry ();
     var loop = new MainLoop ();
     run_runner_tests.begin (loop);

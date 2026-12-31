@@ -90,8 +90,17 @@ public abstract class Tool : Object {
      * taints the turn.
      */
     public string? taint_source { get; construct set; default = null; }
+    /**
+     * Act tools that change no data and may run without a card: the volume, the player, opening an app, a web search.
+     * It still asks when the person chose so, and where {@link Marble.ToolPolicy.decide} says.
+     */
+    public bool immediate { get; construct set; default = false; }
+    /** Set when what the tool reads is public, such as a web search: it is outside text, but not the person's data. */
+    public bool public_source { get; construct set; default = false; }
     /** Gives the card its own look and layout ("settings": what changes, from and to); empty for the ordinary card. */
     public string card_style { get; set; default = ""; }
+    /** Cleared while the tool has nothing to work on: the model is then not told of it. */
+    public bool offered { get; set; default = true; }
     /** Whether the action can be taken back. An act tool must be undoable. */
     public virtual bool undoable { get { return false; } }
 
@@ -231,12 +240,24 @@ public class ToolRegistry : Object {
      * Throws {@link Marble.ToolError.BAD_DECLARATION} when its declaration is refused or the name is taken.
      */
     public void add (Tool tool) throws ToolError {
-        ToolPolicy.validate (tool.name, tool.tier, tool.permissions, tool.undoable);
+        ToolPolicy.validate (tool.name, tool.tier, tool.permissions, tool.undoable, tool.immediate);
         if (tools.contains (tool.name)) {
             throw new ToolError.BAD_DECLARATION ("A tool called %s is already registered.", tool.name);
         }
         tools[tool.name] = tool;
         order.add (tool.name);
+        changed ();
+    }
+
+    /** Takes a tool out again, such as before it is added for other folders. */
+    public void remove (string name) {
+        if (!tools.remove (name)) return;
+        for (var i = 0; i < order.length; i++) {
+            if (order[i] == name) {
+                order.remove_index (i);
+                break;
+            }
+        }
         changed ();
     }
 
@@ -304,6 +325,7 @@ public class ToolRegistry : Object {
             foreach (var w in t.watched) b.add_string_value (w);
             b.end_array ();
             b.set_member_name ("undoable").add_boolean_value (t.undoable);
+            b.set_member_name ("immediate").add_boolean_value (t.immediate);
             b.end_object ();
         }
         b.end_array ().end_object ();
@@ -333,6 +355,7 @@ public class ToolRegistry : Object {
         if (support == ToolSupport.NONE) return array;
         foreach (var name in order.data) {
             var tool = tools[name];
+            if (!tool.offered) continue;
             if (support == ToolSupport.READ_ONLY && tool.tier != ToolTier.READ) continue;
             if (settings.choice_for (app_id, tool) == Choice.NEVER) continue;
             var fn = new Json.Object ();

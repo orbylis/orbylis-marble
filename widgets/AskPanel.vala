@@ -353,6 +353,10 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
         // ... and it asks the service for nothing until the gate says AI is on (a Flatpak learns that a moment after start)
         AiGate.get_default ().notify["available"].connect (refresh_when_available);
         refresh_when_available ();
+#if GTK4
+        // Orby may work with this panel while it is open
+        map.connect (() => AskExport.add (this));
+#endif
     }
 
     /**
@@ -436,12 +440,110 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
         AskPanel.put (cards, card);
         card_count++;
         card.visible = true;
+#if GTK4
+        if (orby_cancel != null) call.changed.connect (tell_orby);
+#endif
     }
+
+#if GTK4
+    private string? orby_turn = null;
+    private Cancellable? orby_cancel = null;
+
+    private void tell_orby (PendingCall call) {
+        if (call.state == CallState.ASKING || call.state == CallState.PREPARED) AskExport.tell_waiting (call.title);
+    }
+
+    // What Orby may know before anything is asked: no content
+    internal void describe_for_orby (Json.Builder b) {
+        b.set_member_name ("hint").add_string_value (hint);
+        b.set_member_name ("system").add_string_value (system_prompt);
+        b.set_member_name ("private").add_boolean_value (private_content);
+        b.set_member_name ("tools").begin_array ();
+        if (tools != null) {
+            foreach (var name in tools.registry.names ()) {
+                var tool = tools.registry.find (name);
+                if (read_only && tool.tier != ToolTier.READ) continue;
+                if (tools.settings.choice_for (tools.app_id, tool) == Choice.NEVER) continue;
+                b.begin_object ();
+                b.set_member_name ("name").add_string_value (tool.name);
+                b.set_member_name ("description").add_string_value (tool.description);
+                b.set_member_name ("schema").add_string_value (tool.schema);
+                b.set_member_name ("tier").add_string_value (tool.tier.to_string ());
+                b.end_object ();
+            }
+        }
+        b.end_array ();
+    }
+
+    private async void read_context_now () {
+        needs_selection = false;
+        if (context_func == null) return;
+        string got = "";
+        SourceFunc resume = read_context_now.callback;
+        context_func ((t) => {
+            got = t;
+            Idle.add ((owned) resume);
+        });
+        yield;
+        context_text = got;
+    }
+
+    internal async void read_for_orby (Json.Builder b) {
+        // A question in the panel itself has its context already
+        if (cancel == null) yield read_context_now ();
+        b.set_member_name ("context").add_string_value (context_text);
+        b.set_member_name ("source").add_string_value (context_source ?? "");
+        // Read after the context: an app marks what it just read as private
+        b.set_member_name ("private").add_boolean_value (private_content);
+    }
+
+    internal async string call_for_orby (string turn, string name, string arguments, string question, string[] sources,
+                                         bool holds_private, ToolSupport support) throws IOError {
+        if (tools == null) throw new IOError.NOT_SUPPORTED ("This panel has no tools.");
+        if (cancel != null || orby_cancel != null) throw new IOError.BUSY ("The Ask panel is busy with a question of its own.");
+        var tool = tools.registry.find (name);
+        if (tool != null && read_only && tool.tier != ToolTier.READ) {
+            throw new IOError.PERMISSION_DENIED ("This panel only answers questions.");
+        }
+        var mine = new Cancellable ();
+        orby_cancel = mine;
+        if (turn != orby_turn) {
+            orby_turn = turn;
+            AskPanel.remove_all (cards);
+            card_count = 0;
+            answer_box.visible = false;
+            status.visible = false;
+            tools.visible_source = context_source;
+            tools.known_values = context_known;
+            tools.begin_turn (question, context_text);
+        }
+        // What Orby's question has read from outside counts here too
+        foreach (var s in sources) tools.turn.taint (s);
+        if (holds_private) tools.turn.hold_private ();
+        var text = yield tools.call_tool (name, arguments, support, mine);
+        orby_cancel = null;
+
+        var b = new Json.Builder ();
+        b.begin_object ();
+        b.set_member_name ("text").add_string_value (text);
+        b.set_member_name ("drafts").add_int_value (tools.turn.drafts);
+        b.set_member_name ("private").add_boolean_value (tools.turn.holds_private);
+        b.set_member_name ("sources").begin_array ();
+        foreach (var s in tools.turn.sources) b.add_string_value (s);
+        b.end_array ();
+        b.end_object ();
+        return new Json.Generator () { root = b.get_root () }.to_data (null);
+    }
+
+    internal void cancel_for_orby () {
+        if (orby_cancel != null) orby_cancel.cancel ();
+    }
+#endif
 
     private static bool styled = false;
 
     // Colours come from the theme (currentColor with some transparency), so one sheet serves light and dark
-    private static void load_style () {
+    internal static void load_style () {
         if (styled) return;
         styled = true;
         var provider = new Gtk.CssProvider ();

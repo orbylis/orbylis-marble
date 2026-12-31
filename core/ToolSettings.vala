@@ -84,7 +84,7 @@ public class ToolSettings : Object {
             var c = get_choice (app_id, p);
             chosen += c != null ? (int) c : -1;
         }
-        return ToolPolicy.combine (tool.tier, chosen);
+        return ToolPolicy.combine (tool.tier, chosen, tool.immediate);
     }
 }
 

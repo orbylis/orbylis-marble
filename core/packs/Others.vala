@@ -112,13 +112,33 @@ class CalendarTool : Tool {
         yield ((CalendarProvider) ctx.capability (permissions[0])).remove_item (done.undo_data.get_string ());
     }
 
+    private static string word (Json.Object args, string key) {
+        var node = args.get_member (key);
+        return node != null && node.get_value_type () == typeof (string) ? node.get_string () : "";
+    }
+
+    // An ISO 8601 time as a person reads it; a date alone stays a date, and anything else is shown as given
+    private static string moment (string text) {
+        var day = text.length == 10;
+        // GLib wants the seconds, which a model often leaves out
+        var full = day ? text + "T00:00:00" : text;
+        if (full.length >= 16 && (full.length == 16 || full[16] != ':')) full = full.substring (0, 16) + ":00" + full.substring (16);
+        var time = new DateTime.from_iso8601 (full, new TimeZone.local ());
+        return time == null ? text : time.to_local ().format (day ? "%a %-d %b %Y" : "%a %-d %b %Y %H:%M");
+    }
+
     public override string describe (Json.Object args) {
         switch (name) {
             case "calendar.list_events": return _("Look at your calendar");
             case "calendar.find_free_time": return _("Look for free time");
             case "tasks.list": return _("Look at your tasks");
-            case "calendar.add_event": return _("Add \"%s\" to your calendar").printf (args.has_member ("title") ? args.get_string_member ("title") : "");
-            default: return _("Add the task \"%s\"").printf (args.has_member ("title") ? args.get_string_member ("title") : "");
+            case "calendar.add_event":
+                // The person has to see when, not only what, before they allow it
+                return _("Add \"%s\" to your calendar, %s to %s").printf (word (args, "title"), moment (word (args, "start")), moment (word (args, "end")));
+            default:
+                var due = word (args, "due");
+                return due == "" ? _("Add the task \"%s\"").printf (word (args, "title"))
+                    : _("Add the task \"%s\", due %s").printf (word (args, "title"), moment (due));
         }
     }
 }

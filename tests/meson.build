@@ -44,6 +44,14 @@ mail_pack_test = executable(
 )
 test('mail-pack', mail_pack_test, protocol: 'tap', timeout: 60)
 
+web_pack_test = executable(
+    'web-pack-test',
+    'WebPackTest.vala',
+    dependencies: [marble_core_dep],
+    vala_args: ['--vapidir', meson.project_build_root() / 'core', '--pkg', 'marble-core-1'],
+)
+test('web-pack', web_pack_test, protocol: 'tap', timeout: 60)
+
 new_pack_test = executable(
     'new-pack-test',
     'NewPackTest.vala',
@@ -119,6 +127,17 @@ if get_option('granite').contains('9')
     )
     test('ask-finalize-9', find_program('bash'), args: [files('ask-legacy-test.sh'), finalize9, meson.current_source_dir(),
          meson.project_build_root() / 'core', meson.project_build_root() / 'gtk4'], env: finalize_env, timeout: 90, is_parallel: false)
+endif
+if get_option('granite').contains('9')
+    ask_export_test = executable(
+        'ask-export-test',
+        'AskExportTest.vala',
+        dependencies: [marble9_dep],
+        vala_args: ['--vapidir', meson.project_build_root() / 'core', '--pkg', 'marble-core-1',
+                    '--vapidir', meson.project_build_root() / 'gtk4', '--pkg', 'marble-9'],
+    )
+    test('ask-export-9', find_program('bash'), args: [files('ask-export-test.sh'), ask_export_test, meson.current_source_dir(),
+         meson.project_build_root() / 'core', meson.project_build_root() / 'gtk4'], timeout: 90, is_parallel: false)
 endif
 if get_option('granite').contains('6')
     legacy6 = executable(

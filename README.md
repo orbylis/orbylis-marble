@@ -52,6 +52,12 @@ neither does app code reacting to it**: with tools registered there is no `accep
 (tests/AskLegacyTest.vala). They are removed once every app has moved to tools; the lint flags new uses. With no model or no service it shows a prompt that opens AI Settings. The line
 under the answer names the model and where it runs.
 
+While a panel is open, Orby can work with it (GTK 4 only; `widgets/AskExport.vala`, `org.orbylis.Marble.AskPanel1` at
+`/org/orbylis/Marble/AskPanel` on the app's bus name). The app need not do anything, except that a Flatpak app needs
+`--talk-name=org.orbylis.orby`: only the owner of that name is answered. The context is read when Orby is asked, tools run
+through the panel's `ToolRunner` with its cards, and `ToolRunner.remote` (`Marble.RemoteTools`) is how Orby offers them to
+its model.
+
 ## Tools (ADR 0041)
 
 Every action a model can cause is a `Marble.Tool`, registered with a `ToolRegistry`: a name, a description, an argument schema,
@@ -68,6 +74,12 @@ in `org.orbylis.ai`), what the model supports (`ChatModel.tools`, `small`), tain
 - Handlers get a `ToolContext` that hands out only the capability objects of the permissions the tool declared.
 - `ToolRunner` is the loop over `ModelsClient.chat ()`; `HumanGate` makes the card's Allow and Accept count only after a real
   click or key press (`tests/gate-wrapper.sh`); every call is logged to Activity (verb "used", kind "tool").
+- An Act tool that changes no data (volume, a media player, opening an app, a web search) may be `immediate`: it runs
+  without a card unless the person chose "ask", a value in the call is new, private data could leave with it, or it cannot
+  be undone and outside text is in the turn. It does not count towards the changes one question may make.
+- `WebPack` (`web.search`, `web.read`): DuckDuckGo, reading only the links its own search returned.
+- `ToolRunner.keep_history` makes a conversation (`forget ()` starts over); `begin_turn ()` and `call_tool ()` run one
+  tool call for something else that drives the model, such as an agent.
 - `mail.draft_reply` takes only the message id and the text: the card shows, and the compose window gets, the message's sender and
   subject, so no message can talk the model into another address. `MailProvider.list_folders` (optional) backs `mail.list_folders`.
 - A model that answers in words only still ends in a card: `draft_from_text` turns the answer into a call of the app's draft tool.
@@ -199,7 +211,7 @@ apart. Build with `-Dgranite=6,9` (the default), `-Dgranite=9` or `-Dgranite=6`.
 ## Not built yet
 
 The Granite 7 build, a suggestion card that shows a diff, Family approval for Act tools (`ToolRunner.acts_need_parent`), a "turn on AI" action that installs the default model from
-the panel (Drift and Atelier do this themselves), conversation history, and tool-free guards against instructions hidden
+the panel (Drift and Atelier do this themselves), conversation history in the Ask panel, and tool-free guards against instructions hidden
 in `context_text` (the panel passes it as plain text; apps with untrusted content, mail and web pages, must add their own).
 
 ## Versions
