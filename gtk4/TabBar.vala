@@ -61,9 +61,12 @@ private const string TAB_CSS = """
         background-color: #ffffff; border-color: #c9c9c9 #d3d3d3 #cfcfcf #d3d3d3;
     }
     tabbar.marble-tabs tab button.tab-close-button {
-        min-width: 16px; min-height: 16px; padding: 0; margin: 0 6px;
-        background: none; box-shadow: none; border: none;
+        min-width: 16px; min-height: 16px; padding: 4px; margin: 0 2px;
+        background: none; box-shadow: none; border: none; border-radius: 9999px;
     }
+    /* The close button answers the pointer as the window's own does */
+    tabbar.marble-tabs tab button.tab-close-button:hover { background: alpha(currentColor, 0.15); }
+    tabbar.marble-tabs tab button.tab-close-button:active { background: alpha(currentColor, 0.3); }
     /* The title's room on the side away from the close button; libadwaita gives it 4 pixels more */
     tabbar.marble-tabs.marble-close-end tab { padding-left: 6px; }
     tabbar.marble-tabs.marble-close-start tab { padding-right: 6px; }

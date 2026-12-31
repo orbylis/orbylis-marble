@@ -108,7 +108,7 @@ private class Fixture {
         var close_left = close.get_x ();
         var close_right = close.get_x () + close.get_width ();
 
-        assert_cmpfloat (close_at_end ? right - close_right : close_left - left, CompareOperator.EQ, 6);
+        assert_cmpfloat (close_at_end ? right - close_right : close_left - left, CompareOperator.EQ, 2);
         var far = close_at_end ? label.get_x () - left : right - (label.get_x () + label.get_width ());
         if (title == LONG_TITLE) {
             assert_cmpfloat (far, CompareOperator.EQ, 10);
@@ -117,7 +117,7 @@ private class Fixture {
         }
         // With the button at the end, a long title fades out beneath it
         if (!close_at_end) {
-            assert_cmpfloat (label.get_x () - close_right, CompareOperator.GE, 10);
+            assert_cmpfloat (label.get_x () - close_right, CompareOperator.GE, 6);
         }
     }
 }
@@ -248,6 +248,35 @@ private void test_pinned (Marble.TabStyle style, string layout) {
     assert_cmpfloat (off.abs (), CompareOperator.LE, 1);
 }
 
+/** A widget as drawn, to compare one state with another */
+private Bytes pixels_of (Gtk.Window window, Gtk.Widget widget) {
+    var snapshot = new Gtk.Snapshot ();
+    new Gtk.WidgetPaintable (window).snapshot (snapshot, window.get_width (), window.get_height ());
+    var area = bounds_of (widget, window);
+    var texture = window.get_renderer ().render_texture (snapshot.to_node (), area);
+    var downloader = new Gdk.TextureDownloader (texture);
+    size_t stride;
+    return downloader.download_bytes (out stride);
+}
+
+// The close button shows the pointer over it, and a press
+private void test_close_states () {
+    var f = new Fixture (Marble.TabStyle.LINED);
+    f.view.selected_page = f.add ("one");
+    wait ();
+    var close = part_of (f.tab ("one"), "button", "tab-close-button");
+    assert_cmpfloat (bounds_of (close, close).get_width (), CompareOperator.EQ, 24); // with its padding
+    var rest = pixels_of (f.window, close);
+
+    close.set_state_flags (Gtk.StateFlags.PRELIGHT, false);
+    wait ();
+    var over = pixels_of (f.window, close);
+    assert_true (rest.compare (over) != 0);
+    close.set_state_flags (Gtk.StateFlags.ACTIVE, false);
+    wait ();
+    assert_true (over.compare (pixels_of (f.window, close)) != 0);
+}
+
 public int main (string[] args) {
     if (!Gtk.init_check ()) {
         return 77;
@@ -273,6 +302,7 @@ public int main (string[] args) {
     Test.add_func ("/tab-bar/room/lined/close-left", () => test_room (Marble.TabStyle.LINED, CLOSE_LEFT));
     Test.add_func ("/tab-bar/live-change/plain", () => test_live_change (Marble.TabStyle.PLAIN));
     Test.add_func ("/tab-bar/live-change/lined", () => test_live_change (Marble.TabStyle.LINED));
+    Test.add_func ("/tab-bar/close-states", test_close_states);
     Test.add_func ("/tab-bar/pinned/plain", () => test_pinned (Marble.TabStyle.PLAIN, CLOSE_RIGHT));
     Test.add_func ("/tab-bar/pinned/lined", () => test_pinned (Marble.TabStyle.LINED, CLOSE_RIGHT));
     Test.add_func ("/tab-bar/pinned/lined-close-left", () => test_pinned (Marble.TabStyle.LINED, CLOSE_LEFT));
