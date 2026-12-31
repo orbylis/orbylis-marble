@@ -58,6 +58,15 @@ public class PendingCall : Object {
 
     internal ToolRunner? owner = null;
     internal ToolResult? result = null;
+
+    /** The picture or recording the suggestion holds, or null. */
+    public File? media { get { return result != null ? result.media : null; } }
+    /** The content type of {@link Marble.PendingCall.media}. */
+    public string media_type { get { return result != null ? result.media_type : ""; } }
+    /** The model that must be installed before the suggestion can be made, or empty. */
+    public string needed_model { get { return result != null ? result.needed_model : ""; } }
+    /** What the person is told {@link Marble.PendingCall.needed_model} is. */
+    public string needed_model_name { get { return result != null ? result.needed_model_name : ""; } }
     private SourceFunc? waiting = null;
     private bool approved = false;
     // Decided already: a handler of `changed` may press the button before the loop has started to wait
@@ -122,6 +131,12 @@ public class PendingCall : Object {
         } else if (state == CallState.PREPARED) {
             update (CallState.DISMISSED);
         }
+    }
+
+    /** Makes the suggestion again, for a tool that offers {@link Marble.Tool.retry}. Changes nothing. */
+    public async void retry (Cancellable? cancel = null) {
+        if (state != CallState.PREPARED || !tool.retry || owner == null) return;
+        yield owner.retry_draft (this, cancel);
     }
 
     /** Takes back a call that is done. */
@@ -605,6 +620,44 @@ public class ToolRunner : Object, HistoryProvider {
             call.update (CallState.FAILED, null, e.message);
             log_call (tool, "failed: " + call.title);
             return "That failed: %s".printf (e.message);
+        }
+    }
+
+    /**
+     * Shows a draft tool's card for a suggestion the app worked out itself, with the same Accept as a model's call.
+     *
+     * @param tool_name the draft tool
+     * @param args its arguments
+     * @return the call made, or null
+     */
+    public async PendingCall? draft_call (string tool_name, Json.Object args, Cancellable? cancel = null) throws Error {
+        var tool = registry.find (tool_name);
+        if (tool == null || tool.tier != ToolTier.DRAFT) {
+            throw new ToolError.UNKNOWN_TOOL ("%s is not a draft tool.".printf (tool_name));
+        }
+        var c = new ToolCallRequest () { id = "app_%s".printf (Uuid.string_random ()), name = tool_name };
+        var node = new Json.Node (Json.NodeType.OBJECT);
+        node.set_object (args);
+        var gen = new Json.Generator ();
+        gen.root = node;
+        c.arguments = gen.to_data (null);
+        PendingCall? made = null;
+        yield handle (c, ToolSupport.FULL, cancel, (p) => { made = p; });
+        return made;
+    }
+
+    internal async void retry_draft (PendingCall call, Cancellable? cancel) {
+        var before = call.result;
+        call.update (CallState.RUNNING);
+        try {
+            var result = yield call.tool.execute (context (call.tool, cancel), call.args);
+            call.result = result;
+            call.update (CallState.PREPARED, result.preview != "" ? result.preview : result.text);
+        } catch (Error e) {
+            // The suggestion there was before can still be taken
+            call.result = before;
+            call.update (CallState.PREPARED);
+            warning ("Try again: %s", e.message);
         }
     }
 

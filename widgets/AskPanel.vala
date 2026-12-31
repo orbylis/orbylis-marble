@@ -307,6 +307,7 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
     private ModelPicker picker;
     private GenericArray<ChatModel> models = new GenericArray<ChatModel> ();
     private ModelPrefs? prefs_cache = null;
+    private Gtk.Box quick_groups;
     private Gtk.FlowBox quick;
     private Gtk.TextView answer;
     private Gtk.Box answer_box;
@@ -371,9 +372,67 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
 
     /** Removes all the one-click questions. */
     public void clear_quick_asks () {
-        remove_chips (quick);
-        quick.visible = false;
+        AskPanel.remove_all (quick_groups);
+        quick = new_chip_box ();
+        put (quick_groups, quick);
+        quick.visible = true;
+        quick_groups.visible = false;
     }
+
+    /**
+     * Starts a group of one-click questions under a heading; those added afterwards belong to it.
+     *
+     * @param heading what the group is about, such as "Whole presentation"
+     */
+    public void add_quick_group (string heading) {
+        var label = new Gtk.Label (heading) { xalign = 0, margin_top = 4 };
+        css (label, "marble-model");
+        label.visible = true;
+        put (quick_groups, label);
+        quick = new_chip_box ();
+        quick.visible = true;
+        put (quick_groups, quick);
+    }
+
+    /**
+     * Adds a one-click action that the app carries out itself: pressing it emits {@link Marble.AskPanel.quick_action}.
+     *
+     * @param label the button's text
+     * @param id names the action
+     */
+    public void add_quick_action (string label, string id) {
+        var b = new QuickAsk (label) { question = id };
+        css (b, "marble-chip");
+        b.clicked.connect (quick_acted);
+        b.visible = true;
+        put_chip (quick, b);
+        quick_groups.visible = true;
+    }
+
+    /**
+     * Adds a choice, off to begin with, to the group of quick actions being filled, such as "Make pictures for picture
+     * slides". The app reads it when one of its actions is pressed.
+     */
+    public Gtk.CheckButton add_quick_option (string label) {
+        var check = new Gtk.CheckButton.with_label (label);
+        css (check, "marble-model");
+        check.visible = true;
+        put (quick_groups, check);
+        quick_groups.visible = true;
+        return check;
+    }
+
+    private void quick_acted (Gtk.Button button) {
+        quick_action (((QuickAsk) button).question, entry.text.strip ());
+    }
+
+    /**
+     * A one-click action was pressed.
+     *
+     * @param id the action's name
+     * @param typed what is in the question box
+     */
+    public signal void quick_action (string id, string typed);
 
     /**
      * Adds a one-click question.
@@ -391,7 +450,7 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
         b.clicked.connect (quick_asked);
         b.visible = true;
         put_chip (quick, b);
-        quick.visible = true;
+        quick_groups.visible = true;
     }
 
     private void quick_asked (Gtk.Button button) {
@@ -622,14 +681,9 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
 #endif
         entry.changed.connect (update_buttons);
 
-        quick = new Gtk.FlowBox () {
-            selection_mode = NONE,
-            visible = false,
-            max_children_per_line = 4,
-            homogeneous = false,
-            column_spacing = 6,
-            row_spacing = 6
-        };
+        quick_groups = new Gtk.Box (VERTICAL, 6) { visible = false };
+        quick = new_chip_box ();
+        put (quick_groups, quick);
 
         status = new Gtk.Label ("") { xalign = 0, wrap = true, visible = false };
         css (status, "marble-status");
@@ -678,7 +732,7 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
 
         var ask_page = new Gtk.Box (VERTICAL, 12);
         put (ask_page, entry);
-        put (ask_page, quick);
+        put (ask_page, quick_groups);
         put (ask_page, status);
         put (ask_page, answer_box);
         put (ask_page, cards);
@@ -711,17 +765,28 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
         // The answer box's own children must be shown before it is marked: show_all () does not go into a no_show_all widget,
         // and without this the answer and its Done button never appear when the box is shown later
         answer_box.show_all ();
-        quick.no_show_all = true;
+        quick_groups.no_show_all = true;
         status.no_show_all = true;
         answer_box.no_show_all = true;
         install_progress.no_show_all = true;
         show_all ();
-        quick.visible = false;
+        quick.show ();
+        quick_groups.visible = false;
         status.visible = false;
         answer_box.visible = false;
         install_progress.visible = false;
 #endif
         update_buttons ();
+    }
+
+    private static Gtk.FlowBox new_chip_box () {
+        return new Gtk.FlowBox () {
+            selection_mode = NONE,
+            max_children_per_line = 4,
+            homogeneous = false,
+            column_spacing = 6,
+            row_spacing = 6
+        };
     }
 
     private void submit () {
@@ -892,6 +957,104 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
             refresh_model.begin ();
             return Source.REMOVE;
         });
+    }
+
+    /** Whether a question is being answered or a job is running. */
+    public bool busy { get { return cancel != null; } }
+
+    /**
+     * Starts work the app does itself by asking the model, perhaps many times: the question box's button becomes Stop,
+     * and the person is asked first if the model is not on this computer.
+     *
+     * Every job that starts is ended with {@link Marble.AskPanel.end_job}.
+     *
+     * @param context all that will be sent to the model, as the consent sheet counts it
+     * @return cancelled when the person presses Stop, or null when the job cannot start
+     */
+    public async Cancellable? begin_job (string context) {
+        if (cancel != null) return null;
+        if (model == null) {
+            yield refresh_model ();
+            if (model == null) return null;
+        }
+        cancel = new Cancellable ();
+        update_buttons ();
+        client.app_id = prefs.app_id;
+        if (!model.is_local && !(yield agreed_to_send (context))) {
+            cancel = null;
+            update_buttons ();
+            return null;
+        }
+        client.consent_given = !model.is_local;
+        clear ();
+        if (tools != null) {
+            tools.visible_source = context_source;
+            tools.known_values = context_known;
+            tools.begin_turn ("", context);
+        }
+        return cancel;
+    }
+
+    /** Says how far a job or a tool has got. */
+    public void progress (string text) {
+        notice (text);
+    }
+
+    /**
+     * Asks the model the person chose, during a job or from a tool that is running for a question.
+     *
+     * @param system how the model should behave
+     * @param user what is asked
+     * @param schema the shape the answer must have; the caller still checks what comes back
+     */
+    public async Json.Object ask_model_json (string? system, string user, Json.Object schema) throws Error {
+        if (model == null || cancel == null) throw new ToolError.FAILED ("No question is being answered.");
+        cancel.set_error_if_cancelled ();
+        return yield client.ask_json (model, system, user, schema, cancel);
+    }
+
+    /** Like {@link Marble.AskPanel.ask_model_json}, for an answer in words. */
+    public async string ask_model (string? system, string user) throws Error {
+        if (model == null || cancel == null) throw new ToolError.FAILED ("No question is being answered.");
+        cancel.set_error_if_cancelled ();
+        return yield client.ask (model, system, user, null, cancel);
+    }
+
+    /**
+     * Shows the card of a draft tool for what a job worked out.
+     *
+     * @param tool_name the draft tool
+     * @param args its arguments
+     */
+    public async void draft (string tool_name, Json.Object args) throws Error {
+        if (tools == null) throw new ToolError.FAILED ("This panel has no tools.");
+        status.visible = false;
+        yield tools.draft_call (tool_name, args, cancel);
+    }
+
+    /** Shows words a job made that are only for reading. */
+    public void show_answer (string text) {
+        status.visible = false;
+        answer.buffer.text = text;
+        answer_box.visible = true;
+        accept_button.visible = false;
+        reject_button.visible = false;
+        done_button.visible = true;
+    }
+
+    /**
+     * Ends a job.
+     *
+     * @param message said in the status line, such as why it failed; null to leave it clear
+     */
+    public void end_job (string? message = null) {
+        cancel = null;
+        update_buttons ();
+        if (message != null) {
+            notice (message);
+        } else {
+            status.visible = false;
+        }
     }
 
     private async void run (string question) {

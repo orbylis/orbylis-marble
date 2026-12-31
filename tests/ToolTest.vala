@@ -536,6 +536,30 @@ async void run_runner_tests (MainLoop loop) {
         check (made != null && made.state == Marble.CallState.PREPARED && made.detail == "short" && box4.applied == 0, "the text draft was not prepared inert");
         yield made.accept (runner4.gate.grant (made.id));
         check (box4.applied == 1, "the text draft was not applied after a click");
+        // --- A suggestion the app worked out itself takes the same card; one that varies can be made again ---
+        var box5 = new Mailbox ();
+        var registry5 = make_registry (box5);
+        int runs = 0;
+        var picture = new Marble.FuncTool ("image.generate", "Make a picture", "{\"type\":\"object\"}", Marble.ToolTier.DRAFT,
+            new string[] { "document.write" }, (ctx, args) => {
+                runs++;
+                var r = new Marble.ToolResult ("made");
+                r.preview = "take %d".printf (runs);
+                r.media = File.new_for_path ("/nowhere/%d.png".printf (runs));
+                r.media_type = "image/png";
+                return r;
+            }, (ctx, args, prepared) => {});
+        picture.retry = true;
+        registry5.add (picture);
+        var runner5 = new Marble.ToolRunner (text_client, registry5, "com.example.Lectern", new Marble.ToolSettings ());
+        runner5.log_func = (app, tool, title) => {};
+        runner5.begin_turn ("", "slide text");
+        var shown = yield runner5.draft_call ("image.generate", new Json.Object ());
+        check (shown != null && shown.state == Marble.CallState.PREPARED && shown.detail == "take 1", "the app's draft was not prepared");
+        check (shown.media != null && shown.media_type == "image/png", "the draft's picture is missing");
+        yield shown.retry ();
+        check (shown.state == Marble.CallState.PREPARED && shown.detail == "take 2" && shown.media.get_basename () == "2.png", "try again did not make another");
+
         // A text-only model cannot be sent tools: the request carries none
         // (the stand-in logs the tool names of each request)
         var small_box = new Mailbox ();

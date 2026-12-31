@@ -32,6 +32,9 @@ public class ToolCard : Gtk.Box {
     private Gtk.Box preview_box;
     private Gtk.Box buttons;
     private Gtk.Spinner spinner;
+    private Gtk.Box media_box;
+    private File? shown_media = null;
+    private InstallWatch? install = null;
 
     /**
      * Creates the card for a call; it follows the call's state.
@@ -71,6 +74,7 @@ public class ToolCard : Gtk.Box {
         AskPanel.css (preview_box, "marble-answer");
         AskPanel.put (preview_box, AskPanel.make_scroller (preview));
 
+        media_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         buttons = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6) { halign = Gtk.Align.END };
 
         AskPanel.put (this, head);
@@ -78,6 +82,7 @@ public class ToolCard : Gtk.Box {
         AskPanel.put (this, flag_label);
         AskPanel.put (this, change_label);
         AskPanel.put (this, preview_box);
+        AskPanel.put (this, media_box);
         AskPanel.put (this, buttons);
         if (call.tool.card_style != "") AskPanel.css (this, "marble-card-" + call.tool.card_style);
 #if !GTK4
@@ -204,6 +209,7 @@ public class ToolCard : Gtk.Box {
             || (call.state == CallState.ASKING && !own_card);
         preview_box.visible = showing_preview && call.detail != "";
         if (preview_box.visible) preview.buffer.text = call.detail;
+        show_media ();
 
         if (call.state == CallState.ASKING) {
             var allow = add_button (_("Allow"), "suggested-action");
@@ -217,9 +223,19 @@ public class ToolCard : Gtk.Box {
             }
             var no = add_button (_("Don't Allow"), "flat");
             no.clicked.connect (() => call.reject ());
+        } else if (call.state == CallState.PREPARED && call.needed_model != "") {
+            var get = add_button (_("Download"), "suggested-action");
+            get.clicked.connect (() => on_person ((t) => download ()));
+            get.sensitive = install == null;
+            var no = add_button (_("Dismiss"), "flat");
+            no.clicked.connect (() => call.reject ());
         } else if (call.state == CallState.PREPARED) {
             var yes = add_button (tool.accept_label != "" ? tool.accept_label : _("Accept"), "suggested-action");
             yes.clicked.connect (() => on_person ((t) => allow_with (t)));
+            if (tool.retry) {
+                var again = add_button (_("Try Again"), "flat");
+                again.clicked.connect (() => call.retry.begin ());
+            }
             var no = add_button (_("Dismiss"), "flat");
             no.clicked.connect (() => call.reject ());
         } else if (call.state == CallState.DONE && tool.undoable && tool.tier == ToolTier.ACT) {
@@ -235,6 +251,40 @@ public class ToolCard : Gtk.Box {
             }));
         }
         buttons.visible = buttons_have_children ();
+    }
+
+    // Has the model service fetch the model the suggestion is waiting for, showing how far it is, then asks the tool again
+    private void download () {
+        if (install != null) return;
+        install = new InstallWatch (new ModelsClient (), call.needed_model) { model_name = call.needed_model_name };
+        var view = new InstallView (install);
+        AskPanel.put (media_box, view);
+        view.visible = true;
+        install.finished.connect ((installed, error) => {
+            if (!installed) return;
+            AskPanel.remove_all (media_box);
+            install = null;
+            call.retry.begin ();
+        });
+        install.start.begin ();
+    }
+
+    // A suggested picture is shown and a recording can be played, so the person accepts what they have seen or heard
+    private void show_media () {
+        var file = call.state == CallState.PREPARED || call.state == CallState.DONE ? call.media : null;
+        if (file == shown_media) return;
+        shown_media = file;
+        AskPanel.remove_all (media_box);
+#if GTK4
+        if (file == null) return;
+        if (call.media_type.has_prefix ("image/")) {
+            var picture = new Gtk.Picture.for_file (file) { height_request = 160, can_shrink = true };
+            picture.alternative_text = call.title;
+            media_box.append (picture);
+        } else if (call.media_type.has_prefix ("audio/")) {
+            media_box.append (new Gtk.MediaControls (Gtk.MediaFile.for_file (file)));
+        }
+#endif
     }
 
     private bool buttons_have_children () {

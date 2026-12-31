@@ -21,6 +21,20 @@ public class ToolResult : Object {
     /** What the card says after the tool ran, such as "Replaced 12 words". */
     public string summary { get; set; default = ""; }
 
+    /** For a draft tool: a picture or a recording the card shows or plays before the person accepts it. */
+    public File? media { get; set; default = null; }
+    /** The content type of {@link Marble.ToolResult.media}, such as "image/png" or "audio/wav". */
+    public string media_type { get; set; default = ""; }
+
+    /**
+     * For a draft tool that can't make its suggestion until a model is installed: the model's identifier. The card offers
+     * to download it in place of Accept, and asks the tool again once it is there (the tool must offer {@link
+     * Marble.Tool.retry}).
+     */
+    public string needed_model { get; set; default = ""; }
+    /** What the person is told the needed model is, such as "FLUX.2 Klein 4B (6.5 GB)". */
+    public string needed_model_name { get; set; default = ""; }
+
     /** Makes a result with the text the model is told. */
     public ToolResult (string text = "") {
         Object (text: text);
@@ -101,6 +115,11 @@ public abstract class Tool : Object {
     public string card_style { get; set; default = ""; }
     /** Cleared while the tool has nothing to work on: the model is then not told of it. */
     public bool offered { get; set; default = true; }
+    /**
+     * Draft tools only: the card offers Try Again, which runs {@link Marble.Tool.execute} once more, for suggestions
+     * that come out differently each time, such as a generated picture.
+     */
+    public bool retry { get; set; default = false; }
     /** Whether the action can be taken back. An act tool must be undoable. */
     public virtual bool undoable { get { return false; } }
 
