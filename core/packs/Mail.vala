@@ -144,6 +144,17 @@ class MailTool : Tool {
         return v;
     }
 
+    // The address of a From header. A summary has only the header, and the sender chooses the name in it, so a name must
+    // not vouch for an address: only what is in the closing brackets counts, or a header that is nothing but an address
+    private static string sender_address (string from) {
+        var header = from.strip ();
+        if (header.has_suffix (">")) {
+            var open = header.last_index_of_char ('<');
+            return open < 0 ? "" : header.substring (open + 1, header.length - open - 2).strip ();
+        }
+        return Regex.match_simple ("^[^\\s<>(),;:\"]+@[^\\s<>(),;:\"]+$", header) ? header : "";
+    }
+
     private static string format (MailMessage m) {
         return "id: %s\nFrom: %s\nTo: %s\nSubject: %s\nDate: %s\n\n%s".printf (m.id, m.from, m.to, m.subject, m.date, m.body);
     }
@@ -158,6 +169,8 @@ class MailTool : Tool {
                 for (int i = 0; i < found.length; i++) {
                     var m = found[i];
                     sb.append ("%s | %s | %s | %s\n".printf (m.id, m.from, m.subject, m.date));
+                    var address = sender_address (m.from);
+                    if (address != "") addresses += address;
                 }
                 var rs = new ToolResult (sb.len > 0 ? sb.str : "No messages found.");
                 rs.visible = addresses;

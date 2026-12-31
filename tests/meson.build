@@ -36,6 +36,14 @@ if python.found()
     test('packs', find_program('bash'), args: [files('tool-test.sh'), pack_test, meson.current_source_dir()], timeout: 60)
 endif
 
+mail_pack_test = executable(
+    'mail-pack-test',
+    'MailPackTest.vala',
+    dependencies: [marble_core_dep],
+    vala_args: ['--vapidir', meson.project_build_root() / 'core', '--pkg', 'marble-core-1'],
+)
+test('mail-pack', mail_pack_test, protocol: 'tap', timeout: 60)
+
 new_pack_test = executable(
     'new-pack-test',
     'NewPackTest.vala',
