@@ -1,5 +1,6 @@
-// The per-app choices against one backend. usage: prefs-test gsettings | service <socket> first|second
+// The per-app choices against one backend. usage: prefs-test gsettings | asks <socket> <never socket> | service <socket> first|second
 // gsettings: no service is there, so the choices go through org.orbylis.ai (run with GSETTINGS_BACKEND=memory).
+// asks: a stand-in answering as the service does to a sandboxed app, which it asks about itself; the second is set to Never.
 // service: the real model service on <socket>; "first" picks and agrees, "second" (after a restart) finds them still there.
 void check (bool ok, string what) {
     if (!ok) {
@@ -35,6 +36,19 @@ int main (string[] args) {
         while (ctx.iteration (false)) {}
         check (changes >= 4, "the change signal did not fire (%d)".printf (changes));
         print ("gsettings prefs ok\n");
+        return 0;
+    }
+
+    if (mode == "asks") {
+        var prefs = new Marble.ModelPrefs ("org.example.App", null, args[2]);
+        check (prefs.allows (cloud), "a cloud model is not offered");
+        check (!prefs.needs_consent (cloud), "the app would ask as well as the service");
+        int changes = 0;
+        prefs.changed.connect (() => changes++);
+        prefs.remember_consent ("cloud:anthropic");
+        check (changes == 0, "the app tried to record an agreement");
+        check (!new Marble.ModelPrefs ("org.example.App", null, args[3]).allows (cloud), "Never does not hold");
+        print ("service asks ok\n");
         return 0;
     }
 

@@ -29,6 +29,9 @@ public enum CloudPolicy {
  *
  * They are kept by the model service; failing that in org.orbylis.ai; failing that in a file in the app's own
  * configuration folder.
+ *
+ * A sandboxed app does not record the person's agreement: the model service asks them itself, when the first request for a
+ * model outside the computer reaches it.
  */
 public class ModelPrefs : Object {
     /** The app the choices are for. */
@@ -45,6 +48,8 @@ public class ModelPrefs : Object {
     private string svc_model = "";
     private string svc_policy = "ask";
     private string svc_consent = "";
+    // The service asks the person itself (the app is sandboxed), so the app neither asks nor records an answer
+    private bool svc_asks = false;
 
     /**
      * Loads an app's choices.
@@ -121,6 +126,7 @@ public class ModelPrefs : Object {
             var all = new string[0];
             foreach (var n in o.get_array_member ("consent").get_elements ()) all += n.get_string ();
             svc_consent = string.joinv (",", all);
+            svc_asks = o.has_member ("service_asks") && o.get_boolean_member ("service_asks");
             return true;
         } catch (Error e) {
             return false;
@@ -161,9 +167,13 @@ public class ModelPrefs : Object {
         return origin in (read ("cloud-consent", "origins") ?? "").split (",");
     }
 
-    /** Remembers that the person agreed for good to models of this origin. */
+    /**
+     * Remembers that the person agreed for good to models of this origin. It does nothing in a sandboxed app, whose word
+     * the model service does not take.
+     */
     public void remember_consent (string origin) {
         if (socket != null) {
+            if (svc_asks) return;
             send ("{\"consent_add\":%s}".printf (Json.to_string (new Json.Node.alloc ().init_string (origin), false)));
             return;
         }
@@ -191,10 +201,10 @@ public class ModelPrefs : Object {
 
     /**
      * Whether the consent sheet must be shown before using this model: it is allowed, leaves this computer and has not
-     * been agreed to for good.
+     * been agreed to for good. Never in a sandboxed app, where the model service shows its own question.
      */
     public bool needs_consent (ChatModel model) {
-        return allows (model) && !model.is_local && !consented (model.origin);
+        return !svc_asks && allows (model) && !model.is_local && !consented (model.origin);
     }
 
     private void send (string json) {

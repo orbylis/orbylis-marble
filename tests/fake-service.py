@@ -24,7 +24,9 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_response(200); self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(d))); self.end_headers(); self.wfile.write(d)
     def do_GET(self):
-        if self.path == "/orbylis/v1/status":
+        if self.path.startswith("/orbylis/v1/prefs") and os.environ.get("FAKE_SERVICE_ASKS") is not None:  # as to a sandboxed app
+            self.send_json({"service_asks": True, "model": "", "policy": os.environ["FAKE_SERVICE_ASKS"] or "ask", "consent": []})
+        elif self.path == "/orbylis/v1/status":
             self.send_json({"enabled": os.environ.get("FAKE_AI_OFF") is None})
         elif os.environ.get("FAKE_AI_OFF") is not None:
             self.send_response(403); self.send_header("Content-Length", "0"); self.end_headers()
@@ -59,6 +61,10 @@ class H(http.server.BaseHTTPRequestHandler):
             self.send_response(404); self.send_header("Content-Length", "0"); self.end_headers()
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path.startswith("/orbylis/v1/prefs") and os.environ.get("FAKE_SERVICE_ASKS") is not None:  # no app may record an agreement
+            if "consent_add" in body:
+                sys.stderr.write("FAIL: a sandboxed app sent consent_add\n")
+            return self.send_json({"service_asks": True, "model": "", "policy": "ask", "consent": []})
         if self.path == "/v1/completions":  # echoes the prompt and the stop list, so a test can see what was sent
             return self.send_json({"choices": [{"text": body["prompt"] + "|" + ",".join(body["stop"]) + "|%d" % body["max_tokens"], "finish_reason": "length" if body["max_tokens"] == 16 else "stop"}]})
         if self.path.startswith("/orbylis/v1/") and self.path.endswith("/generate"):  # a picture, a song or a video: the request itself, so a test can see it

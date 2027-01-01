@@ -145,6 +145,9 @@ public class ModelsClient : Object {
     /**
      * Set when the person has agreed to send a request to a model outside this computer. It is only sent with requests
      * to such models.
+     *
+     * The service takes a native app's word for this. It does not take a sandboxed app's: it asks the person itself and
+     * holds the request until they answer, and a no comes back as {@link Marble.ModelsError.FAILED}.
      */
     public bool consent_given { get; set; default = false; }
     /**
