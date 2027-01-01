@@ -515,16 +515,26 @@ async void run_runner_tests (MainLoop loop) {
         looker.last_round_prompt = "Answer now.";
         var closing = yield looker.run (model, "You help with mail.", "Look and look again", "", null);
         check (closing.has_prefix ("echo:"), "the last round gave no words: '" + closing + "'");
-        // What the service saw last: no tools, the closing words, and the thinking sent back with the call it led to
+        // What the service saw last: the tools but no calls allowed, the closing words, and the thinking sent back with the call it led to
         string sent = "";
         FileUtils.get_contents (Environment.get_variable ("MODELS_LOG"), out sent);
         var requests = sent.strip ().split ("\n");
         var parser = new Json.Parser ();
         parser.load_from_data (requests[requests.length - 1]);
         var request = parser.get_root ().get_object ();
-        check (request.get_array_member ("tools").get_length () == 0, "the last round offered tools");
+        check (request.get_string_member ("tool_choice") == "none", "the last round allowed calls");
+        check (request.get_string_member ("last").contains ("No more tool calls"), "the last tool result did not say so");
         check (request.get_string_member ("system").has_suffix ("\n\nAnswer now."), "the model was not told it was the last round");
         check (request.get_array_member ("reasoning").get_string_element (0) == "I should read it first.", "the reasoning was not sent back");
+
+        // A model that writes a call as its words in the last round: none of it is shown
+        var caller = new Marble.ToolRunner (client, make_registry (new Mailbox ()), "com.example.Mail", new Marble.ToolSettings ()) {
+            max_rounds = 2, last_round_prompt = "Answer now."
+        };
+        caller.log_func = (app, tool, title) => {};
+        var seen_words = new StringBuilder ();
+        var raw = yield caller.run (model, "You help with mail.", "Write a call as words", "", (piece) => seen_words.append (piece));
+        check (raw != "" && !raw.contains ("tool_call") && seen_words.str == raw, "a call written as words was shown: '" + seen_words.str + "'");
 
         // --- A text-only model gets no tools; its answer becomes a draft through the same tool and card ---
         var box4 = new Mailbox ();

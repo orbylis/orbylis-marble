@@ -590,11 +590,21 @@ public class ModelsClient : Object {
      */
     public async ChatReply chat (ChatModel model, Json.Array messages, Json.Array? tools, DeltaFunc? on_delta,
                                  Cancellable? cancel = null) throws Error {
+        return yield chat_round (model, messages, tools, false, on_delta, cancel);
+    }
+
+    // With no_calls the model still sees the tools but is told to answer in words. Some models, not shown the tools they
+    // have been calling, write one more call as text
+    internal async ChatReply chat_round (ChatModel model, Json.Array messages, Json.Array? tools, bool no_calls,
+                                         DeltaFunc? on_delta, Cancellable? cancel) throws Error {
         var root = new Json.Object ();
         root.set_string_member ("model", model.id);
         root.set_boolean_member ("stream", true);
         root.set_array_member ("messages", messages.ref ());
-        if (tools != null && tools.get_length () > 0) root.set_array_member ("tools", tools.ref ());
+        if (tools != null && tools.get_length () > 0) {
+            root.set_array_member ("tools", tools.ref ());
+            if (no_calls) root.set_string_member ("tool_choice", "none");
+        }
         var gen = new Json.Generator ();
         var node = new Json.Node (Json.NodeType.OBJECT);
         node.set_object (root);

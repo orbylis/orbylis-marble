@@ -1,6 +1,13 @@
 {
  "rules": [
   {
+   "when": "Write a call as words",
+   "rounds": [
+    { "tool_calls": [ { "name": "mail.read_message", "arguments": { "id": "1" } } ] },
+    { "content": "<|tool_call>call:mail.search{query:<|\"|>x<|\"|>}<tool_call|>" }
+   ]
+  },
+  {
    "when": "Look and look again",
    "rounds": [
     {

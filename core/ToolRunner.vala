@@ -431,7 +431,18 @@ public class ToolRunner : Object, HistoryProvider {
                 // Added to the system message: some chat templates refuse another message of the person's after a tool result
                 messages.get_object_element (0).set_string_member ("content", sys + "\n\n" + last_round_prompt);
             }
-            var reply = yield client.chat (model, messages, offer ? specs : null, on_delta, cancel);
+            ChatReply reply;
+            if (offer || specs.get_length () == 0) {
+                reply = yield client.chat (model, messages, offer ? specs : null, on_delta, cancel);
+            } else {
+                // Said again at the end of what the model has just read, which it heeds far more than the system message. It
+                // is taken out again, so that the history does not carry it
+                var newest = messages.get_object_element (messages.get_length () - 1);
+                var read = newest.get_string_member ("content");
+                newest.set_string_member ("content", read + "\n\n" + NO_MORE_CALLS);
+                reply = yield last_words (model, messages, specs, on_delta, cancel);
+                newest.set_string_member ("content", read);
+            }
             last = reply.content;
             if (reply.calls.length == 0 || !offer) {
                 remember (messages, from, user, last);
@@ -465,6 +476,52 @@ public class ToolRunner : Object, HistoryProvider {
         }
         remember (messages, from, user, "");
         return last;
+    }
+
+    private const string NO_MORE_CALLS = "No more tool calls are possible. Do not call a tool. Tell the person in plain "
+        + "words what you found, or that you did not find it.";
+
+    // The closing round. A model may write a tool call as its words all the same; that is held back and replaced
+    private async ChatReply last_words (ChatModel model, Json.Array messages, Json.Array specs,
+                                        ModelsClient.DeltaFunc? on_delta, Cancellable? cancel) throws Error {
+        var held = new StringBuilder ();
+        var passing = false;
+        var reply = yield client.chat_round (model, messages, specs, true, (piece) => {
+            if (!passing) {
+                held.append (piece);
+                if (may_be_call (held.str)) return;
+                passing = true;
+                piece = held.str;
+            }
+            if (on_delta != null) on_delta (piece);
+        }, cancel);
+        var words = reply.content;
+        if (words.strip () == "" || is_call (words)) {
+            reply.content = _("I could not finish that in the steps I have. Try asking for something narrower.");
+            if (on_delta != null) on_delta (reply.content);
+        } else if (!passing && on_delta != null) {
+            on_delta (held.str);
+        }
+        return reply;
+    }
+
+    private const string[] CALL_MARKS = { "<|tool_call", "<tool_call", "[TOOL_CALLS]" };
+
+    private static bool is_call (string words) {
+        var text = words.strip ();
+        foreach (unowned var mark in CALL_MARKS) {
+            if (text.has_prefix (mark)) return true;
+        }
+        return false;
+    }
+
+    // What has arrived so far is a call, or could still turn into one
+    private static bool may_be_call (string words) {
+        var text = words.strip ();
+        foreach (unowned var mark in CALL_MARKS) {
+            if (mark.has_prefix (text) || text.has_prefix (mark)) return true;
+        }
+        return false;
     }
 
     /**

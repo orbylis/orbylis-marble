@@ -97,12 +97,12 @@ class H(http.server.BaseHTTPRequestHandler):
             text = json.dumps({k: body.get(k) for k in ("chat_template_kwargs", "max_tokens")}, sort_keys=True)
         if os.environ.get("FAKE_LOG"):
             with open(os.environ["FAKE_LOG"], "a") as f:
-                f.write(json.dumps({"tools": [t["function"]["name"] for t in body.get("tools", [])], "roles": [m["role"] for m in body["messages"]], "last": text, "system": body["messages"][0]["content"], "reasoning": [m.get("reasoning_content") for m in body["messages"] if m["role"] == "assistant"]}) + "\n")
+                f.write(json.dumps({"tools": [t["function"]["name"] for t in body.get("tools", [])], "tool_choice": body.get("tool_choice", ""), "roles": [m["role"] for m in body["messages"]], "last": text, "system": body["messages"][0]["content"], "reasoning": [m.get("reasoning_content") for m in body["messages"] if m["role"] == "assistant"]}) + "\n")
         self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Transfer-Encoding", "chunked"); self.end_headers()
         def chunk(s):
             b = s.encode(); self.wfile.write(b"%x\r\n" % len(b) + b + b"\r\n"); self.wfile.flush()
         script = os.environ.get("FAKE_TOOLS")
-        if script and body.get("tools"):
+        if script and body.get("tools") and (body.get("tool_choice") != "none" or "Write a call as words" in str(body["messages"])):
             first = next((m["content"] for m in body["messages"] if m["role"] == "user"), "")
             step = sum(1 for m in body["messages"] if m["role"] == "assistant")
             for rule in json.load(open(script))["rules"]:

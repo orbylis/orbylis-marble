@@ -15,6 +15,8 @@ public class MailSummary : Object {
     public string subject { get; set; default = ""; }
     /** Its date, as text. */
     public string date { get; set; default = ""; }
+    /** How its text starts, or empty when that is not known. */
+    public string preview { get; set; default = ""; }
 }
 
 /** A whole message. */
@@ -83,7 +85,7 @@ public class MailPack : ToolPack {
 
     public override void register_tools (ToolRegistry registry) throws ToolError {
         var s_id = "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"]}";
-        var search = new MailTool ("mail.search", "Search the person's mail. Returns id, sender, subject and date of matches.",
+        var search = new MailTool ("mail.search", "Search the person's mail. Returns id, sender, subject, date and first words of matches; read a message to see all of it. Every word of the query must appear in a message, so use one or two. from:name and subject:word narrow it, as do after:YYYY-MM-DD (sent later than that day) and before:YYYY-MM-DD (that day or earlier); for yesterday use after: the day before yesterday.",
             "{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"},\"limit\":{\"type\":\"integer\"}},\"required\":[\"query\"]}",
             ToolTier.READ, { "mail.read" });
         search.taint_source = "mail";
@@ -169,6 +171,7 @@ class MailTool : Tool {
                 for (int i = 0; i < found.length; i++) {
                     var m = found[i];
                     sb.append ("%s | %s | %s | %s\n".printf (m.id, m.from, m.subject, m.date));
+                    if (m.preview != "") sb.append ("    starts: %s\n".printf (m.preview));
                     var address = sender_address (m.from);
                     if (address != "") addresses += address;
                 }
