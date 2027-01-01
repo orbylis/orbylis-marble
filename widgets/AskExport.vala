@@ -16,6 +16,8 @@ internal class AskExport : Object {
     public const string PATH = "/org/orbylis/Marble/AskPanel";
 
     private static AskExport? instance = null;
+    // The same panel as org.orbylis.AssistantTools1; this interface stays for one release for an older Orby
+    private static AssistantExport? tools = null;
     private static GenericArray<WeakHolder>? panels = null;
     private DBusConnection connection;
     // The panel a call is running in: stopping it works even after the panel was closed
@@ -49,11 +51,18 @@ internal class AskExport : Object {
         } catch (IOError e) {
             warning ("Orby cannot use this app's Ask panel: %s", e.message);
         }
+        tools = new AssistantExport ();
+        try {
+            bus.register_object (AssistantApp.ACTIVE_PATH, tools);
+        } catch (IOError e) {
+            warning ("Orby cannot use this app's tools: %s", e.message);
+        }
     }
 
     [DBus (visible = false)]
     public static void tell_waiting (string title) {
         if (instance != null) instance.waiting (title);
+        if (tools != null) tools.tell_waiting (title);
     }
 
     private async void check (BusName sender) throws DBusError, IOError {
@@ -70,7 +79,7 @@ internal class AskExport : Object {
     }
 
     // The panel open in the window the person used last
-    private AskPanel? open_panel () {
+    internal static AskPanel? open_panel () {
         var app = GLib.Application.get_default () as Gtk.Application;
         if (app == null) return null;
         // GTK keeps these with the most recently focused window first

@@ -84,6 +84,8 @@ public class ToolSettings : Object {
             var c = get_choice (app_id, p);
             chosen += c != null ? (int) c : -1;
         }
+        // Another app's tool asks until the person said otherwise, reading too
+        if (tool.owner != null) return ToolPolicy.combine (ToolTier.ACT, chosen);
         return ToolPolicy.combine (tool.tier, chosen, tool.immediate);
     }
 }

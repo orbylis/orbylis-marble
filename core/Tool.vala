@@ -41,6 +41,44 @@ public class ToolResult : Object {
     }
 }
 
+/** The app a tool belongs to when it is not the one running it: a tool offered over org.orbylis.AssistantTools1. */
+public class ToolOwner : Object {
+    /** The app's ID. */
+    public string id { get; construct; }
+    /** What the person calls the app. */
+    public string name { get; construct; }
+    /** The app's icon, as {@link GLib.Icon.to_string} writes it; empty when it has none. */
+    public string icon { get; construct; }
+
+    /** A running call now waits for the person to do something in the app. */
+    public signal void waiting (string title);
+
+    /** Makes the owner of an app's tools. */
+    public ToolOwner (string id, string name, string icon = "") {
+        Object (id: id, name: name, icon: icon);
+    }
+
+    /** The name the person's choices about this app's tools are kept under. */
+    public string choice_id { owned get { return "assistant:" + id; } }
+}
+
+/** A permission an app defines for its tools: what the person is asked to allow. */
+public class PermissionInfo : Object {
+    /** The permission's id. */
+    public string id { get; construct; }
+    /** A few words, as the consent dialog shows it. */
+    public string label { get; construct; }
+    /** What allowing it means. */
+    public string description { get; construct; }
+    /** Whether the person may allow it for good. */
+    public bool remember { get; construct; }
+
+    /** Makes a permission. */
+    public PermissionInfo (string id, string label, string description, bool remember) {
+        Object (id: id, label: label, description: description, remember: remember);
+    }
+}
+
 /** What a tool's handler gets instead of direct access to mail, files or the network: only what the tool declared. */
 public class ToolContext : Object {
     /** The app running the tool. */
@@ -49,6 +87,12 @@ public class ToolContext : Object {
     public Tool tool { get; construct; }
     /** Cancelled when the person stops the question. */
     public Cancellable? cancel { get; construct; }
+    /** What the question has read so far; null outside a question (accepting or undoing later). */
+    public TurnState? turn { get; set; default = null; }
+    /** Whether what the tool returns stays on the person's own computers. */
+    public bool local { get; set; default = false; }
+    /** What the person asked. */
+    public string question { get; set; default = ""; }
     private ToolRegistry registry;
 
     /** Makes the context for one call of a tool. */
@@ -120,7 +164,44 @@ public abstract class Tool : Object {
      * that come out differently each time, such as a generated picture.
      */
     public bool retry { get; set; default = false; }
-    /** Whether the action can be taken back. An act tool must be undoable. */
+    /** Set for a tool of another app, which the person is asked about under that app's name. */
+    public ToolOwner? owner { get; construct set; default = null; }
+    /** Another app's tools: the permissions as that app describes them. */
+    public GenericArray<PermissionInfo> asks { get; set; default = new GenericArray<PermissionInfo> (); }
+    /** Another app's tools: "read", "draft" (opens something the person finishes) or "change". */
+    public string provided_kind { get; construct set; default = ""; }
+    /** Another app's tools: the person is asked at every call, whatever they allowed before. */
+    public bool always_consent { get; construct set; default = false; }
+    /** Another app's tools: the app asks the person itself before it acts. */
+    public bool confirmed_in_app { get; construct set; default = false; }
+
+    /**
+     * Whether every call has to be allowed: sending, paying, running a command, deleting for good and the like, by the
+     * tool's words or because the app says so.
+     */
+    public bool sensitive () {
+        if (always_consent || ToolPolicy.is_never (name)) return true;
+        foreach (var p in permissions) {
+            if (ToolPolicy.is_never (p)) return true;
+        }
+        return false;
+    }
+
+    /** Whether the person may allow this tool for good. */
+    public bool can_remember () {
+        if (sensitive () || asks.length < permissions.length) return false;
+        foreach (var a in asks.data) {
+            if (!a.remember) return false;
+        }
+        return true;
+    }
+
+    /** The name the person's choices about this tool are kept under: the app's own, unless it is another app's. */
+    public string choice_app (string app_id) {
+        return owner != null ? owner.choice_id : app_id;
+    }
+
+    /** Whether the action can be taken back. An app's own act tool must be undoable. */
     public virtual bool undoable { get { return false; } }
 
     /** Whether the tool declared a permission. A permission for a folder also covers what is below it. */
@@ -259,7 +340,11 @@ public class ToolRegistry : Object {
      * Throws {@link Marble.ToolError.BAD_DECLARATION} when its declaration is refused or the name is taken.
      */
     public void add (Tool tool) throws ToolError {
-        ToolPolicy.validate (tool.name, tool.tier, tool.permissions, tool.undoable, tool.immediate);
+        if (tool.owner == null) {
+            ToolPolicy.validate (tool.name, tool.tier, tool.permissions, tool.undoable, tool.immediate);
+        } else {
+            ToolPolicy.validate_provided (tool.name, tool.permissions);
+        }
         if (tools.contains (tool.name)) {
             throw new ToolError.BAD_DECLARATION ("A tool called %s is already registered.", tool.name);
         }
@@ -333,6 +418,8 @@ public class ToolRegistry : Object {
         b.set_member_name ("tools").begin_array ();
         foreach (var name in order.data) {
             var t = tools[name];
+            // Another app's tools are declared under that app
+            if (t.owner != null) continue;
             b.begin_object ();
             b.set_member_name ("name").add_string_value (t.name);
             b.set_member_name ("description").add_string_value (t.description);
@@ -376,7 +463,7 @@ public class ToolRegistry : Object {
             var tool = tools[name];
             if (!tool.offered) continue;
             if (support == ToolSupport.READ_ONLY && tool.tier != ToolTier.READ) continue;
-            if (settings.choice_for (app_id, tool) == Choice.NEVER) continue;
+            if (settings.choice_for (tool.choice_app (app_id), tool) == Choice.NEVER) continue;
             var fn = new Json.Object ();
             fn.set_string_member ("name", tool.name);
             fn.set_string_member ("description", tool.description);

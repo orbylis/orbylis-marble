@@ -37,6 +37,12 @@ public class ToolCard : Gtk.Box {
     private InstallWatch? install = null;
 
     /**
+     * Set when a {@link Marble.ConsentDialog} asks about another app's tool: the card then only says it is waiting.
+     * Otherwise the card asks itself, with the permission's words and every argument.
+     */
+    public bool asked_elsewhere { get; construct; default = false; }
+
+    /**
      * Creates the card for a call; it follows the call's state.
      *
      * @param call the call
@@ -44,8 +50,9 @@ public class ToolCard : Gtk.Box {
      * @param settings the person's tool settings
      * @param app_id the app the call belongs to
      */
-    public ToolCard (PendingCall call, HumanGate gate, ToolSettings settings, string app_id) {
-        Object (orientation: Gtk.Orientation.VERTICAL, spacing: 6, call: call, gate: gate, settings: settings, app_id: app_id);
+    public ToolCard (PendingCall call, HumanGate gate, ToolSettings settings, string app_id, bool asked_elsewhere = false) {
+        Object (orientation: Gtk.Orientation.VERTICAL, spacing: 6, call: call, gate: gate, settings: settings, app_id: app_id,
+                asked_elsewhere: asked_elsewhere);
         AskPanel.load_style ();
         AskPanel.css (this, "marble-card");
         AskPanel.css (this, "marble-card-" + call.tool.tier.to_string ());
@@ -162,7 +169,16 @@ public class ToolCard : Gtk.Box {
         string text = "";
         switch (call.state) {
             case CallState.ASKING:
-                text = _("Wants to do this. Nothing happens until you allow it.");
+                if (tool.owner == null) {
+                    text = _("Wants to do this. Nothing happens until you allow it.");
+                } else if (asked_elsewhere) {
+                    text = _("Waiting for your answer.");
+                } else {
+                    // What is being allowed, in the app's own words
+                    foreach (var p in tool.asks.data) {
+                        text += (text != "" ? "\n" : "") + (p.description != "" ? "%s: %s".printf (p.label, p.description) : p.label);
+                    }
+                }
                 break;
             case CallState.RUNNING:
                 spinner.visible = true;
@@ -207,17 +223,19 @@ public class ToolCard : Gtk.Box {
         change_label.visible = own_card;
         var showing_preview = call.state == CallState.PREPARED || (call.state == CallState.DONE && tool.tier == ToolTier.DRAFT)
             || (call.state == CallState.ASKING && !own_card);
+        // Another app's arguments are shown while it asks, for all but reading
+        if (tool.owner != null) showing_preview = call.state == CallState.ASKING && !asked_elsewhere && tool.provided_kind != "read";
         preview_box.visible = showing_preview && call.detail != "";
         if (preview_box.visible) preview.buffer.text = call.detail;
         show_media ();
 
-        if (call.state == CallState.ASKING) {
-            var allow = add_button (_("Allow"), "suggested-action");
+        if (call.state == CallState.ASKING && !(tool.owner != null && asked_elsewhere)) {
+            var allow = add_button (tool.owner != null && !tool.sensitive () ? _("Allow Once") : _("Allow"), "suggested-action");
             allow.clicked.connect (() => on_person ((t) => allow_with (t)));
             if (call.offer_always_allow) {
                 var always = add_button (_("Always Allow"), "flat");
                 always.clicked.connect (() => on_person ((t) => {
-                    foreach (var p in call.tool.permissions) settings.set_choice (app_id, p, Choice.ALLOW);
+                    foreach (var p in call.tool.permissions) settings.set_choice (call.tool.choice_app (app_id), p, Choice.ALLOW);
                     allow_with (t);
                 }));
             }

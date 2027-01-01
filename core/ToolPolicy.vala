@@ -315,6 +315,51 @@ public class ToolPolicy : Object {
     }
 
     /**
+     * Checks a tool another app offers. Its words may say it sends or deletes: such a tool is asked about at every call
+     * (see {@link Marble.Tool.sensitive}) rather than refused.
+     */
+    public static void validate_provided (string name, string[] permissions) throws ToolError {
+        if (!Regex.match_simple ("^[a-z][a-z0-9_.]*$", name)) {
+            throw new ToolError.BAD_DECLARATION ("The tool name '%s' is not a lowercase name such as notes.search.", name);
+        }
+        if (permissions.length == 0) {
+            throw new ToolError.BAD_DECLARATION ("%s declares no permissions.", name);
+        }
+    }
+
+    /**
+     * Decides one call of another app's tool. ASK means the person is asked to consent.
+     *
+     * @param tool the tool
+     * @param choice the person's choice for its permissions
+     * @param support what the model may do with tools
+     * @param turn the state of the question so far
+     * @param flagged argument values the person cannot see in the turn
+     * @param child_needs_parent whether a parent has to allow changes for this account
+     */
+    public static Decision decide_provided (Tool tool, Choice choice, ToolSupport support, TurnState turn, string[] flagged,
+                                            bool child_needs_parent = false) {
+        var reads = tool.provided_kind == "read";
+        // The limits and the person's "never" are the same as for any tool
+        var limits = decide (reads ? ToolTier.READ : ToolTier.ACT, choice, support, turn, flagged,
+                             child_needs_parent && tool.provided_kind == "change", tool.provided_kind == "draft");
+        if (limits.verdict == Verdict.DENY) return limits;
+        if (tool.provided_kind == "draft" && turn.drafts >= TurnState.MAX_DRAFTS) {
+            return new Decision (Verdict.DENY, _("That is as many suggestions as one question may make."));
+        }
+        var sensitive = tool.sensitive ();
+        var clean = !turn.tainted && flagged.length == 0;
+        // Allowed for good earlier. A change still asks when outside text is in the turn or it holds something new,
+        // unless the app asks the person itself
+        var allowed = choice == Choice.ALLOW && tool.can_remember ()
+            && (tool.provided_kind != "change" || tool.confirmed_in_app || clean);
+        // Something the person has not seen, such as a new recipient, is shown before a draft opens too
+        if (tool.provided_kind == "draft" && flagged.length > 0) allowed = false;
+        var offer = tool.can_remember () && (tool.provided_kind != "change" || clean);
+        return new Decision (allowed && !sensitive ? Verdict.RUN : Verdict.ASK, "", flagged, offer);
+    }
+
+    /**
      * Combines the person's choices on each permission of a tool. Where nothing is set, the tier's default applies:
      * read and draft run, act asks unless the tool is immediate.
      *

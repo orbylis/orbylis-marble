@@ -18,6 +18,7 @@ marble_core = library(
     'HumanGate.vala',
     'ToolSettings.vala',
     'ToolRunner.vala',
+    'AssistantTools.vala',
     'packs/Core.vala',
     'packs/Document.vala',
     'packs/Mail.vala',

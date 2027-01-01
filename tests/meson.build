@@ -260,3 +260,12 @@ if get_option('examples') and get_option('granite').contains('9')
                     '--vapidir', meson.project_build_root() / 'gtk4', '--pkg', 'marble-9'],
     )
 endif
+
+assistant_tools_test = executable(
+    'assistant-tools-test',
+    'AssistantToolsTest.vala',
+    dependencies: [marble_core_dep],
+    vala_args: ['--vapidir', meson.project_build_root() / 'core', '--pkg', 'marble-core-1'],
+)
+test('assistant-tools', find_program('bash'), args: [files('assistant-tools-test.sh'), assistant_tools_test, meson.current_source_dir()],
+     timeout: 60)

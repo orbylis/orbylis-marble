@@ -512,6 +512,10 @@ public class AskPanel : Gtk.Box, ContextProvider, AskUserProvider {
         if (call.state == CallState.ASKING || call.state == CallState.PREPARED) AskExport.tell_waiting (call.title);
     }
 
+    internal unowned string[] permissions_of (string name) {
+        return tools.registry.find (name).permissions;
+    }
+
     // What Orby may know before anything is asked: no content
     internal void describe_for_orby (Json.Builder b) {
         b.set_member_name ("hint").add_string_value (hint);
