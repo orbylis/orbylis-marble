@@ -197,6 +197,9 @@ Under the Tokyo desktop theme the file views, the navigation bar, the breadcrumb
 flat and square in the theme's colours. Each lays a second sheet over its own (`gtk4/Tokyo.vala`), loaded only while
 GTK's theme name ends in `-tokyo`, so a new style with a shadow, a rounded corner or a fixed colour wants its Tokyo rule.
 
+Under Stained Glass the places sidebar and the tabs let the window's glass show (`gtk4/Glass.vala`, loaded while the
+theme name ends in `-glass` and high contrast is off). An opaque colour on a bar or sidebar wants its glass rule.
+
 ## One source, two toolkits
 
 `widgets/AskPanel.vala` is compiled by both `gtk3/` and `gtk4/`; the few places GTK 3 and GTK 4 differ (adding children,

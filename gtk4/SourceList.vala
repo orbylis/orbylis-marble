@@ -1193,6 +1193,28 @@ public class SourceList : Gtk.Box {
         .source-list-places levelbar.usage block.empty { background-color: alpha(@tokyo_dim, 0.18); }
     """;
 
+    // The sidebar's glass is the theme's, on the box the application marks "sidebar": the list adds no layer of its own
+    private const string GLASS_STYLESHEET = """
+        window.glass .source-list-places, window.glass .source-list-places listview,
+        window.glass .source-list-places.dark-scheme, window.glass .source-list-places.dark-scheme listview {
+            background-color: transparent; backdrop-filter: none; border: none;
+        }
+        window.glass .source-list-places listview row:hover > .source-row:not(.category-row),
+        window.glass .source-list-places.dark-scheme listview row:hover > .source-row:not(.category-row) {
+            background-color: alpha(currentColor, 0.08);
+        }
+        window.glass .source-list-places listview row:selected > .source-row:not(.category-row),
+        window.glass .source-list-places listview row > .source-row.drop-into,
+        window.glass .source-list-places.dark-scheme listview row:selected > .source-row:not(.category-row),
+        window.glass .source-list-places.dark-scheme listview row > .source-row.drop-into {
+            background-color: alpha(currentColor, 0.15);
+        }
+        window.glass .source-list-places .places-footer,
+        window.glass .source-list-places.dark-scheme .places-footer {
+            border-top-color: alpha(currentColor, 0.15); background-color: transparent;
+        }
+    """;
+
     private static bool stylesheet_added = false;
 
     /**
@@ -1382,6 +1404,7 @@ public class SourceList : Gtk.Box {
                 places.load_from_string (PLACES_STYLESHEET);
                 Gtk.StyleContext.add_provider_for_display (display, places, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
                 Tokyo.add_rules (TOKYO_STYLESHEET);
+                Glass.add_rules (GLASS_STYLESHEET);
                 stylesheet_added = true;
             }
         }

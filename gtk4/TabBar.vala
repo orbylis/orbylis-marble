@@ -152,6 +152,22 @@ private const string LINED_TAB_CSS = """
     }
 """;
 
+// Stained Glass: the bar is a layer of glass like the header bar above it, and the tabs are tints on it
+private const string GLASS_TAB_CSS = """
+    /* The theme paints the bar itself solid, behind the box */
+    window.glass tabbar.marble-tabs { background: none; }
+    window.glass tabbar.marble-tabs revealer > box {
+        background: alpha(mix(@color_primary, @accent_color, 0.1), 0.75); backdrop-filter: blur(12px);
+        border-color: alpha(currentColor, 0.12); box-shadow: none;
+    }
+    window.glass tabbar.marble-tabs tab:hover { background-color: alpha(currentColor, 0.08); }
+    window.glass tabbar.marble-tabs tab:selected { background-color: alpha(white, 0.6); }
+    window.glass tabbar.marble-tabs.dark-scheme tab:selected { background-color: alpha(white, 0.12); }
+    window.glass tabbar.marble-tabs tabbox > separator { background: alpha(currentColor, 0.2); box-shadow: none; }
+    /* A fade over the strip's cut-off ends would be an opaque band */
+    window.glass tabbar.marble-tabs widget.left, window.glass tabbar.marble-tabs widget.right { background: none; }
+""";
+
 /** Which application's tabs a bar gets */
 public enum TabStyle {
     /** A file manager's */
@@ -294,6 +310,7 @@ public void style_tab_bar (Adw.TabBar bar, TabStyle style = TabStyle.PLAIN) {
         css.load_from_string (TAB_CSS + LINED_TAB_CSS);
         Gtk.StyleContext.add_provider_for_display (display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
         Marble.Tokyo.add_rules (TOKYO_TAB_CSS);
+        Marble.Glass.add_rules (GLASS_TAB_CSS);
         tab_css_added = true;
     }
 

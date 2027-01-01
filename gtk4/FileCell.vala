@@ -141,7 +141,7 @@ private class FileIcon : Gtk.Widget {
             snapshot.restore ();
         }
 
-        if (image && dark () && !Tokyo.active) {
+        if (image && dark () && !Tokyo.is_active ()) {
             Gdk.RGBA line = { 1, 1, 1, 0.07f };
             snapshot.append_color (line, { { 0, 0 }, { size, 1 } });
             snapshot.append_color (line, { { 0, size - 1 }, { size, 1 } });
@@ -162,7 +162,7 @@ private class FileIcon : Gtk.Widget {
         // A soft shadow to the sides only (its ends are under the card), and a line of shadow below
         Gsk.RoundedRect inset = {};
         inset.init_from_rect ({ { -1, SHADOW - 1 }, { size + 2, size + 2 - 2 * SHADOW } }, 0);
-        if (!Tokyo.active) {
+        if (!Tokyo.is_active ()) {
             snapshot.append_outset_shadow (inset, { 0, 0, 0, night ? 0.35f : 0.12f }, 0, 0, 0, SHADOW);
             snapshot.append_outset_shadow (outline, { 0, 0, 0, night ? 0.3f : 0.19f }, 0, 1, 0, 0);
         }
@@ -183,7 +183,7 @@ private class FileIcon : Gtk.Widget {
         Gdk.RGBA bottom = { 0, 0, 0, night ? 0.4f : 0.31f };
         float[] widths = { 1, 1, 1, 1 };
         Gdk.RGBA[] colors = { top, side, bottom, side };
-        if (Tokyo.active) {
+        if (Tokyo.is_active ()) {
             // One line all round
             var line = get_color ();
             line.alpha *= 0.25f;
@@ -745,7 +745,7 @@ public class FileCell : Gtk.Widget {
                          { name.size.width + 6, logical.height } };
             }
             Gsk.RoundedRect rounded = {};
-            rounded.init_from_rect (rect, Tokyo.active ? 0 : 3);
+            rounded.init_from_rect (rect, Tokyo.is_active () ? 0 : 3);
             snapshot.push_rounded_clip (rounded);
             snapshot.append_color (tag, rect);
             snapshot.pop ();

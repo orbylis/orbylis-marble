@@ -449,7 +449,7 @@ public class Breadcrumbs : Gtk.Widget {
         float height = get_height ();
         bool rtl = get_direction () == Gtk.TextDirection.RTL;
         var colour = get_color ();
-        if (Tokyo.active) {
+        if (Tokyo.is_active ()) {
             // A flat line, in either style
             colour.alpha *= 0.25f;
         } else if (colour.red + colour.green + colour.blue > 1.5f) {

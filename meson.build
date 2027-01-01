@@ -60,7 +60,7 @@ if get_option('granite').contains('9')
 
     places_test = executable(
         'places-test',
-        files('tests/PlacesTest.vala', 'gtk4/Tokyo.vala', 'gtk4/SourceList.vala', 'gtk4/HeaderSplit.vala'),
+        files('tests/PlacesTest.vala', 'gtk4/Tokyo.vala', 'gtk4/Glass.vala', 'gtk4/SourceList.vala', 'gtk4/HeaderSplit.vala'),
         dependencies: [dependency('gtk4', version: '>= 4.14'), dependency('gee-0.8'),
                        dependency('libadwaita-1', version: '>= 1.4')],
     )
@@ -68,7 +68,7 @@ if get_option('granite').contains('9')
 
     tab_bar_test = executable(
         'tab-bar-test',
-        files('tests/TabBarTest.vala', 'gtk4/Tokyo.vala', 'gtk4/TabBar.vala'),
+        files('tests/TabBarTest.vala', 'gtk4/Tokyo.vala', 'gtk4/Glass.vala', 'gtk4/TabBar.vala'),
         dependencies: [dependency('gtk4', version: '>= 4.14'), dependency('granite-9'),
                        dependency('libadwaita-1', version: '>= 1.4')],
         vala_args: ['-D', 'HAVE_GRANITE'],
