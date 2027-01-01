@@ -254,7 +254,9 @@ public class ModelsClient : Object {
      * @return the install, or null when none is listed
      */
     public async InstallStatus? find_install (string id) throws Error {
-        foreach (var i in (yield get_installs ()).data) {
+        // Held in a variable: Vala can free a passing array before its data is walked
+        var installs = yield get_installs ();
+        foreach (var i in installs.data) {
             if (i.id == id) return i;
         }
         return null;
@@ -388,7 +390,8 @@ public class ModelsClient : Object {
      */
     public async ChatModel find_best_chat_model (Cancellable? cancel = null) throws Error {
         ChatModel? best = null;
-        foreach (var model in (yield list_local_chat_models (cancel)).data) {
+        var models = yield list_local_chat_models (cancel);
+        foreach (var model in models.data) {
             if (model.small) continue;
             if (best == null || model.rank > best.rank || (model.rank == best.rank && model.context > best.context)) best = model;
         }

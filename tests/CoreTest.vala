@@ -188,6 +188,14 @@ async void install_tests (MainLoop loop) {
     check (!watch.watching, "still watching after the end");
 
     try {
+        var found = yield client.find_install ("ace");
+        check (found != null && found.name == "Music model" && found.state == "done", "the install was not found by its id");
+        check ((yield client.find_install ("nothing")) == null, "an install was found that is not listed");
+    } catch (Error e) {
+        check (false, "could not look for an install: " + e.message);
+    }
+
+    try {
         yield client.generate_media ("music/generate", new Json.Object ());
         check (false, "an install in progress answered as if it were done");
     } catch (Marble.ModelsError.INSTALLING e) {
