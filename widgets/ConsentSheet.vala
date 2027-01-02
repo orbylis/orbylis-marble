@@ -70,14 +70,13 @@ public class ConsentSheet : Object {
 #else
         send.get_style_context ().add_class ("suggested-action");
 #endif
+        // The dialog keeps the sheet while it is open: a caller need not, and without this the buttons answer to nobody
+        dialog.set_data<ConsentSheet> ("marble-consent-sheet", this);
+        ((Gtk.Widget) dialog).destroy.connect (() => dialog.set_data<ConsentSheet?> ("marble-consent-sheet", null));
         dialog.response.connect ((id) => {
             var agreed = id == Gtk.ResponseType.ACCEPT;
             var remember = agreed && remember_box.active;
-#if GTK4
             dialog.destroy ();
-#else
-            dialog.destroy ();
-#endif
             answered (agreed, remember);
         });
     }

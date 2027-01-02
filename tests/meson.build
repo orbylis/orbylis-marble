@@ -172,6 +172,19 @@ if get_option('granite').contains('9')
     test('source-list-9', source_list_test, is_parallel: false)
 endif
 
+# The consent sheet answers however little its caller keeps of it; needs a display
+if get_option('granite').contains('9')
+    consent_sheet_test = executable(
+        'consent-sheet-test',
+        'ConsentSheetTest.vala',
+        dependencies: [marble9_dep],
+        vala_args: ['--vapidir', meson.project_build_root() / 'core', '--pkg', 'marble-core-1',
+                    '--vapidir', meson.project_build_root() / 'gtk4', '--pkg', 'marble-9', '--pkg', 'gtk4',
+                    '--pkg', 'granite-9'],
+    )
+    test('consent-sheet-9', consent_sheet_test, is_parallel: false)
+endif
+
 # Settings pages with tabs and search; needs a display
 if get_option('granite').contains('9')
     settings_view_test = executable(
