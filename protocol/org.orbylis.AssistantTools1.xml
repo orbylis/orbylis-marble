@@ -17,7 +17,9 @@
         "permissions" aa{sv}: "id" s, "label" s, "description" s, "remember" b (default false)
         "tools" aa{sv}:  "name" s, "title" s, "description" s, "input-schema" s (a JSON Schema),
                          "kind" s ("read", "draft" or "change"; default "change"), "permissions" as,
-                         "undoable" b, "confirmed-in-app" b, "always-consent" b (all false by default),
+                         "undoable" b, "confirmed-in-app" b, "always-consent" b, "harmless" b (all false by default),
+                         "harmless" marks an undoable change that loses nothing, such as starting a song: "always
+                         allow" then holds after the assistant has read outside text too,
                          "watched" as (arguments, such as recipients, whose values the person should have seen)
     -->
     <method name="Describe">
@@ -28,9 +30,11 @@
       Runs a tool. arguments is a JSON object as text.
       options: "call-id" s, "turn" s (the same for every call of one question), "question" s (what the person asked),
                "outside-sources" as and "holds-private" b (what the assistant's question has read so far), "local" b (the
-               result stays on the person's own computers; taken as false when absent).
+               result stays on the person's own computers; taken as false when absent), "can-defer" b (the assistant
+               calls AfterReply, so a tool may hold what it does until then).
       result:  "text" s (for the model), "summary" s (a short line for the person), "undo-token" s,
-               "outside-sources" as, "private" b, "visible" as (values the app itself vouches for, such as the sender's
+               "outside-sources" as, "private" b, "after-reply" s (only with "can-defer": not done yet, AfterReply with
+               this token does it), "visible" as (values the app itself vouches for, such as the sender's
                address, as opposed to what someone wrote in a message).
     -->
     <method name="CallTool">
@@ -38,6 +42,10 @@
       <arg name="arguments" type="s" direction="in"/>
       <arg name="options" type="a{sv}" direction="in"/>
       <arg name="result" type="a{sv}" direction="out"/>
+    </method>
+    <!-- Does what CallTool held, once the reply has been shown or spoken. Never called if the person stopped it. -->
+    <method name="AfterReply">
+      <arg name="token" type="s" direction="in"/>
     </method>
     <!-- Takes back the change whose "undo-token" this is. -->
     <method name="Undo">

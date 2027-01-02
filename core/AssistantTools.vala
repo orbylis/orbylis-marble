@@ -139,6 +139,7 @@ public class AssistantApp : Object {
             var tool = new AssistantTool (this, own, name, "In %s: %s".printf (owner.name, text_of (t, "description")),
                                           schema, kind, ids, title != "" ? title : own, flag_of (t, "undoable"),
                                           flag_of (t, "confirmed-in-app"), flag_of (t, "always-consent"));
+            tool.harmless = flag_of (t, "harmless");
             tool.asks = asks;
             var watched = t.lookup_value ("watched", VariantType.STRING_ARRAY);
             if (watched != null) tool.watched = watched.get_strv ();
@@ -188,6 +189,15 @@ public class AssistantApp : Object {
         } finally {
             if (stop != 0) cancel.disconnect (stop);
             bus.signal_unsubscribe (waited);
+        }
+    }
+
+    internal async void after_reply (string token) throws Error {
+        try {
+            yield bus.call (bus_name, path, INTERFACE, "AfterReply", new Variant ("(s)", token), null, DBusCallFlags.NONE, 60000);
+        } catch (Error e) {
+            DBusError.strip_remote_error (e);
+            throw new ToolError.FAILED ("%s could not do that: %s".printf (owner.name, e.message));
         }
     }
 
@@ -243,6 +253,7 @@ internal class AssistantTool : Tool {
             options.insert ("holds-private", "b", ctx.turn.holds_private);
         }
         options.insert ("local", "b", ctx.local);
+        if (ctx.can_defer) options.insert ("can-defer", "b", true);
         var said = yield app.call (own, json_of (args), options.end (), call_id, ctx.cancel);
         var text = said.lookup_value ("text", VariantType.STRING);
         var words = text != null ? text.get_string () : "";
@@ -251,6 +262,8 @@ internal class AssistantTool : Tool {
         if (summary != null) result.summary = TerminalText.limit (summary.get_string (), 300, false);
         var token = said.lookup_value ("undo-token", VariantType.STRING);
         if (token != null && token.get_string () != "") result.undo_data = token;
+        var later = said.lookup_value ("after-reply", VariantType.STRING);
+        if (later != null && ctx.can_defer) result.after_reply = later.get_string ();
         var visible = said.lookup_value ("visible", VariantType.STRING_ARRAY);
         if (visible != null) result.visible = visible.get_strv ();
         var sources = said.lookup_value ("outside-sources", VariantType.STRING_ARRAY);
@@ -258,6 +271,10 @@ internal class AssistantTool : Tool {
             foreach (var s in sources.get_strv ()) ctx.turn.taint (s);
         }
         return result;
+    }
+
+    public async void after_reply (string token) throws Error {
+        yield app.after_reply (token);
     }
 
     public override async void undo (ToolContext ctx, Json.Object args, ToolResult done) throws Error {

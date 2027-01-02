@@ -46,6 +46,7 @@ def described():
                 tool("add", "change", ["notes.write"], undoable=True),
                 tool("delete_forever", "change", ["notes.write"]),
                 tool("send_note", "change", ["notes.write"]),
+                tool("chime", "change", ["notes.write"], undoable=True, harmless=True),
                 tool("post_message", "change", ["notes.write"], always_consent=True),
                 tool("publish", "change", ["notes.share"]),
                 tool("Bad Name", "read", ["notes.read"]),
@@ -64,9 +65,14 @@ def on_call(connection, sender, path, iface, method, parameters, invocation):
             invocation.return_dbus_error("org.freedesktop.DBus.Error.Failed", "The notes are locked.")
             return
         result = {"text": s("ran " + args[0]), "summary": s("Did " + args[0])}
+        if args[0] == "chime" and args[2].get("can-defer"):
+            result["after-reply"] = s("later-1")
         if args[0] == "add":
             result["undo-token"] = s("token-1")
         invocation.return_value(GLib.Variant("(a{sv})", (result,)))
+    elif method == "AfterReply":
+        note("after " + args[0])
+        invocation.return_value(None)
     elif method == "Undo":
         note("undo " + args[0])
         invocation.return_value(None)

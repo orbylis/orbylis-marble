@@ -268,6 +268,13 @@ public class ToolRunner : Object, HistoryProvider {
     private string[] past_sources = {};
     private string[] past_said = {};
     private string question_text = "";
+    private GenericArray<PendingCall> deferred = new GenericArray<PendingCall> ();
+
+    /**
+     * Whether the host calls {@link Marble.ToolRunner.start_deferred} once each reply has been shown or spoken. A tool
+     * such as one that starts a song may then wait, so that it does not talk over the answer.
+     */
+    public bool defers { get; set; default = false; }
 
     /** A new call to show. */
     public signal void card (PendingCall call);
@@ -300,6 +307,25 @@ public class ToolRunner : Object, HistoryProvider {
     /** The title of the last change made that can still be undone, or null. */
     public string? last_action_title () {
         return last_done != null && last_done.state == CallState.DONE && last_done.tool.undoable ? last_done.title : null;
+    }
+
+    /** Whether a tool waits for the reply to be given. */
+    public bool has_deferred { get { return deferred.length > 0; } }
+
+    /** Does what tools held until the reply had been given. */
+    public async void start_deferred () {
+        var waiting = (owned) deferred;
+        deferred = new GenericArray<PendingCall> ();
+        foreach (var call in waiting.data) {
+            try {
+                // Only another app's tool holds anything back
+                var held = call.tool as AssistantTool;
+                if (held != null) yield held.after_reply (call.result.after_reply);
+            } catch (Error e) {
+                call.update (CallState.FAILED, null, e.message);
+                log_call (call.tool, "failed: " + call.title);
+            }
+        }
     }
 
     /** Takes back the last change made. */
@@ -339,6 +365,8 @@ public class ToolRunner : Object, HistoryProvider {
      * @param visible what the person can see that goes with the question
      */
     public void begin_turn (string user, string visible = "") {
+        // What an earlier question held, and was stopped before it began, is dropped
+        deferred = new GenericArray<PendingCall> ();
         turn = new TurnState () { max_rounds = max_rounds, max_calls = max_calls };
         foreach (var s in past_sources) turn.taint (s);
         if (history_holds_private) turn.hold_private ();
@@ -649,6 +677,7 @@ public class ToolRunner : Object, HistoryProvider {
 
         var ctx = context (tool, cancel);
         ctx.turn = turn;
+        ctx.can_defer = defers;
         ctx.question = question_text;
         ctx.local = local_model;
         if (decision.verdict == Verdict.ASK) {
@@ -678,6 +707,7 @@ public class ToolRunner : Object, HistoryProvider {
         try {
             var result = yield tool.execute (ctx, args);
             call.result = result;
+            if (result.after_reply != "") deferred.add (call);
             foreach (var v in result.visible) turn.see (v);
             if (tool.taint_source != null) turn.taint (tool.taint_source);
             if (!tool.public_source && (tool.taint_source != null || ToolPolicy.touches_private (tool.permissions))) {

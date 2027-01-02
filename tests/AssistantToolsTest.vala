@@ -71,7 +71,7 @@ private static async void run () throws Error {
     var found = app.tools (AssistantApp.short_name (app.owner.id));
     foreach (var tool in found.data) registry.add (tool);
     var names = string.joinv (" ", registry.names ());
-    check (names == "notes.search notes.add notes.delete_forever notes.send_note notes.post_message notes.publish",
+    check (names == "notes.search notes.add notes.delete_forever notes.send_note notes.chime notes.post_message notes.publish",
            "bad declarations are left out: " + names);
     check (registry.find ("notes.search").description.length < 700, "a long description is cut");
     check (FileUtils.test (Path.build_filename (AssistantTools.declaration_dir (), "com.example.Notes.json"), FileTest.EXISTS),
@@ -98,6 +98,20 @@ private static async void run () throws Error {
     yield h.call ("notes.add", "{\"text\":\"milk\"}");
     check (h.asked == 1 && !h.offered_always, "a change after outside text asks even when allowed");
     check (h.shown == "text: milk", "and shows what it would do: " + h.shown);
+
+    // One that loses nothing stays allowed, and may wait until the reply is given
+    h.runner.defers = true;
+    yield h.call ("notes.chime");
+    check (h.asked == 0, "a harmless change stays allowed after outside text");
+    check (h.runner.has_deferred, "and waits for the reply");
+    string log_before, log_after;
+    FileUtils.get_contents (Environment.get_variable ("PROVIDER_LOG"), out log_before);
+    yield h.runner.start_deferred ();
+    FileUtils.get_contents (Environment.get_variable ("PROVIDER_LOG"), out log_after);
+    check (!log_before.contains ("after later-1") && log_after.contains ("after later-1"), "then the app is told");
+    h.runner.defers = false;
+    yield h.call ("notes.chime");
+    check (!h.runner.has_deferred, "nothing waits for a host that does not ask for it");
 
     h.runner.forget ();
     h.runner.begin_turn ("add milk");

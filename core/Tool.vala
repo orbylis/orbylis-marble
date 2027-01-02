@@ -18,6 +18,8 @@ public class ToolResult : Object {
     public string[] visible { get; set; default = {}; }
     /** What the tool needs to take its action back. */
     public Variant? undo_data { get; set; default = null; }
+    /** Set when the tool has not done it yet: it waits until the reply has been given. For apps' tools offered over D-Bus. */
+    public string after_reply { get; set; default = ""; }
     /** What the card says after the tool ran, such as "Replaced 12 words". */
     public string summary { get; set; default = ""; }
 
@@ -89,7 +91,9 @@ public class ToolContext : Object {
     public Cancellable? cancel { get; construct; }
     /** What the question has read so far; null outside a question (accepting or undoing later). */
     public TurnState? turn { get; set; default = null; }
-    /** Whether what the tool returns stays on the person's own computers. */
+    /** Whether the tool may leave its work until the reply has been given. */
+    public bool can_defer { get; set; default = false; }
+    /** Whether the result stays on the person's own computers. */
     public bool local { get; set; default = false; }
     /** What the person asked. */
     public string question { get; set; default = ""; }
@@ -174,6 +178,11 @@ public abstract class Tool : Object {
     public bool always_consent { get; construct set; default = false; }
     /** Another app's tools: the app asks the person itself before it acts. */
     public bool confirmed_in_app { get; construct set; default = false; }
+    /**
+     * Another app's tools: a change that loses nothing and can be undone, such as starting a song. Always Allow holds for it
+     * after outside text too.
+     */
+    public bool harmless { get; construct set; default = false; }
 
     /**
      * Whether every call has to be allowed: sending, paying, running a command, deleting for good and the like, by the

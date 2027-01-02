@@ -349,13 +349,15 @@ public class ToolPolicy : Object {
         }
         var sensitive = tool.sensitive ();
         var clean = !turn.tainted && flagged.length == 0;
+        // Starting a song loses nothing, so what was allowed for it holds whatever the turn has read
+        var light = tool.harmless && tool.undoable && tool.provided_kind == "change" && flagged.length == 0;
         // Allowed for good earlier. A change still asks when outside text is in the turn or it holds something new,
         // unless the app asks the person itself
         var allowed = choice == Choice.ALLOW && tool.can_remember ()
-            && (tool.provided_kind != "change" || tool.confirmed_in_app || clean);
+            && (tool.provided_kind != "change" || tool.confirmed_in_app || clean || light);
         // Something the person has not seen, such as a new recipient, is shown before a draft opens too
         if (tool.provided_kind == "draft" && flagged.length > 0) allowed = false;
-        var offer = tool.can_remember () && (tool.provided_kind != "change" || clean);
+        var offer = tool.can_remember () && (tool.provided_kind != "change" || clean || light);
         return new Decision (allowed && !sensitive ? Verdict.RUN : Verdict.ASK, "", flagged, offer);
     }
 
