@@ -22,6 +22,16 @@ static async Json.Object ask (DBusConnection from, string method, Variant? args 
     return Json.from_string (json).get_object ();
 }
 
+// The same panel as org.orbylis.AssistantTools1
+static async Variant tools (DBusConnection from, string method, Variant args) throws Error {
+    return yield from.call ("org.orbylis.marble.AskExportTest", "/org/orbylis/AssistantTools/Active",
+        "org.orbylis.AssistantTools1", method, args, null, DBusCallFlags.NONE, 10000);
+}
+
+static Variant no_options () {
+    return new VariantDict ().end ();
+}
+
 static Variant call_args (string turn, string name, string arguments, uint support = 2) {
     return new Variant ("(ssss^asbu)", turn, name, arguments, "tidy this up", new string[] {}, false, support);
 }
@@ -60,6 +70,23 @@ async void run (Gtk.Application app) throws Error {
     } catch (Error e) {
         check ("Only Orby" in e.message, e.message);
     }
+
+    Variant[] refused = {
+        new Variant.tuple ({ no_options () }), new Variant.tuple ({ no_options () }),
+        new Variant ("(ss@a{sv})", "document.read_outline", "{}", no_options ()), new Variant ("(s)", "c1")
+    };
+    string[] methods = { "Describe", "GetContext", "CallTool", "Cancel" };
+    for (var i = 0; i < methods.length; i++) {
+        try {
+            yield tools (stranger, methods[i], refused[i]);
+            check (false, "a stranger was answered: " + methods[i]);
+        } catch (Error e) {
+            check ("Only Orby" in e.message, e.message);
+        }
+    }
+    check (reads == 0, "a stranger read the context");
+    yield tools (orby, "Describe", new Variant.tuple ({ no_options () }));
+    yield tools (orby, "Cancel", new Variant ("(s)", "c1"));
 
     var about = yield ask (orby, "Describe");
     check (about.get_boolean_member ("open"), "the panel is not seen as open");

@@ -15,6 +15,8 @@ namespace Marble {
 internal class AskExport : Object {
     public const string PATH = "/org/orbylis/Marble/AskPanel";
 
+    private const string REFUSAL = "Only Orby may use the Ask panel.";
+
     private static AskExport? instance = null;
     // The same panel as org.orbylis.AssistantTools1; this interface stays for one release for an older Orby
     private static AssistantExport? tools = null;
@@ -51,7 +53,7 @@ internal class AskExport : Object {
         } catch (IOError e) {
             warning ("Orby cannot use this app's Ask panel: %s", e.message);
         }
-        tools = new AssistantExport ();
+        tools = new AssistantExport (bus);
         try {
             bus.register_object (AssistantApp.ACTIVE_PATH, tools);
         } catch (IOError e) {
@@ -63,19 +65,6 @@ internal class AskExport : Object {
     public static void tell_waiting (string title) {
         if (instance != null) instance.waiting (title);
         if (tools != null) tools.tell_waiting (title);
-    }
-
-    private async void check (BusName sender) throws DBusError, IOError {
-        try {
-            var reply = yield connection.call ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
-                "GetNameOwner", new Variant ("(s)", "org.orbylis.orby"), new VariantType ("(s)"), DBusCallFlags.NONE, 2000);
-            unowned string owner;
-            reply.get ("(&s)", out owner);
-            if (owner == sender) return;
-        } catch (Error e) {
-            debug ("%s", e.message);
-        }
-        throw new DBusError.ACCESS_DENIED ("Only Orby may use the Ask panel.");
     }
 
     // The panel open in the window the person used last
@@ -100,7 +89,7 @@ internal class AskExport : Object {
     }
 
     public async string describe (BusName sender) throws DBusError, IOError {
-        yield check (sender);
+        yield require_assistant (connection, sender, REFUSAL);
         var panel = open_panel ();
         var b = new Json.Builder ();
         b.begin_object ();
@@ -111,7 +100,7 @@ internal class AskExport : Object {
     }
 
     public async string read (BusName sender) throws DBusError, IOError {
-        yield check (sender);
+        yield require_assistant (connection, sender, REFUSAL);
         var panel = open_panel ();
         if (panel == null) throw new IOError.NOT_FOUND ("The Ask panel is closed.");
         var b = new Json.Builder ();
@@ -123,7 +112,7 @@ internal class AskExport : Object {
 
     public async string call_tool (string turn, string name, string arguments, string question, string[] sources,
                                    bool holds_private, uint support, BusName sender) throws DBusError, IOError {
-        yield check (sender);
+        yield require_assistant (connection, sender, REFUSAL);
         var panel = open_panel ();
         if (panel == null) throw new IOError.NOT_FOUND ("The Ask panel is closed.");
         running = WeakRef (panel);
@@ -132,7 +121,7 @@ internal class AskExport : Object {
     }
 
     public async void cancel (BusName sender) throws DBusError, IOError {
-        yield check (sender);
+        yield require_assistant (connection, sender, REFUSAL);
         var panel = (AskPanel?) running.get ();
         if (panel != null) panel.cancel_for_orby ();
     }

@@ -6,6 +6,10 @@
 
   Tools an app offers to the desktop's assistant. The guide for app developers is docs/assistant-tools.md.
   Dictionaries are open: ignore keys you do not know.
+
+  Any program on the session bus can call an app. Answer only the assistant, the owner of org.orbylis.orby, and refuse
+  the rest with org.freedesktop.DBus.Error.AccessDenied (Marble.require_assistant). A Flatpak app needs
+  talk-name org.orbylis.orby in its finish-args to see who that is.
 -->
 <node>
   <interface name="org.orbylis.AssistantTools1">

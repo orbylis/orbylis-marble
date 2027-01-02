@@ -16,9 +16,19 @@ internal class AssistantExport : Object {
     // The call that is running, for its Waiting signal and Cancel
     private string running_id = "";
     private WeakRef running = WeakRef (null);
+    private DBusConnection connection;
 
     public signal void tools_changed ();
     public signal void waiting (string call_id, string title);
+
+    public AssistantExport (DBusConnection connection) {
+        this.connection = connection;
+    }
+
+    // Any program on the bus can reach the app: only Orby is answered
+    private async void check (BusName sender) throws DBusError {
+        yield require_assistant (connection, sender, "Only Orby may use this app's tools.");
+    }
 
     [DBus (visible = false)]
     public void tell_waiting (string title) {
@@ -66,6 +76,7 @@ internal class AssistantExport : Object {
 
     public async HashTable<string, Variant> describe (HashTable<string, Variant> options, BusName sender)
         throws DBusError, IOError {
+        yield check (sender);
         var result = dict ();
         result["version"] = new Variant.uint32 (1);
         var panel = AskExport.open_panel ();
@@ -116,6 +127,7 @@ internal class AssistantExport : Object {
 
     public async HashTable<string, Variant> get_context (HashTable<string, Variant> options, BusName sender)
         throws DBusError, IOError {
+        yield check (sender);
         var panel = AskExport.open_panel ();
         if (panel == null) throw new IOError.NOT_FOUND ("The Ask panel is closed.");
         var b = new Json.Builder ();
@@ -138,6 +150,7 @@ internal class AssistantExport : Object {
 
     public async HashTable<string, Variant> call_tool (string name, string arguments, HashTable<string, Variant> options,
                                                        BusName sender) throws DBusError, IOError {
+        yield check (sender);
         var panel = AskExport.open_panel ();
         if (panel == null) throw new IOError.NOT_FOUND ("The Ask panel is closed.");
         var sources = options["outside-sources"];
@@ -159,10 +172,12 @@ internal class AssistantExport : Object {
 
     // Suggestions and changes are taken back in the panel, on their cards
     public async void undo (string undo_token, BusName sender) throws DBusError, IOError {
+        yield check (sender);
         throw new IOError.NOT_SUPPORTED ("Undo this in the app.");
     }
 
     public async void cancel (string call_id, BusName sender) throws DBusError, IOError {
+        yield check (sender);
         var panel = (AskPanel?) running.get ();
         if (panel != null && call_id == running_id) panel.cancel_for_orby ();
     }
